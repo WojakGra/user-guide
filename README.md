@@ -13,19 +13,19 @@ The guide can be in any language. File names and markers in the guide stay in En
 ### Claude Code plugin
 
 ```
-/plugin marketplace add <owner>/<repo>
+/plugin marketplace add WojakGra/user-guide
 /plugin install user-guide@user-guide
 ```
 
 ### Any agent
 
 ```
-npx skills add <owner>/<repo>
+npx skills add WojakGra/user-guide
 ```
 
 ### By hand
 
-Copy `skills/user-guide/` into the skills directory of your tool:
+Clone the repository (`git clone https://github.com/WojakGra/user-guide.git`) and copy `skills/user-guide/` into the skills directory of your tool:
 
 | Tool        | All projects        | One project                           |
 | ----------- | ------------------- | ------------------------------------- |
@@ -55,12 +55,14 @@ Check: `bash skills/user-guide/scripts/check_tools.sh`
 - "Refresh the guide after the latest changes"
 - "Make a PDF of the guide"
 
-In the project add to `.gitignore`:
+When the skill creates the guide, it adds these lines to the project's `.gitignore`:
 
 ```
 docs/user-guide/build/
 docs/user-guide/output/
 ```
+
+If you don't want the skill to edit `.gitignore`, say so in the prompt and add the lines yourself.
 
 ## Tests
 
