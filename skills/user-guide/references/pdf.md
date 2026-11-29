@@ -46,7 +46,7 @@ It does not give its own content: a ready-made cover page, text or form fields i
 
 ## 4. Verification
 
-- `python3 <skill>/scripts/scan_leaks.py <path to the PDF>`. Show every hit with its context. Until a person has explained the hits, do not call the document ready to send. The scan does not read DOCX: when the build stopped at the DOCX, scan the `docs/user-guide` directory instead.
+- `python3 <skill>/scripts/scan_leaks.py <path to the PDF>`. Show every hit with its context. Until a person has explained the hits, do not call the document ready to send. After a build with a DOCX template, scan the DOCX as well (`scan_leaks.py <path to the DOCX>`): it is the file the user exports from Word, and its headers and footers carry the template's own text, which is in no page of the guide.
 - `pdftotext <pdf> - | head -n 60`: check that the guide's non-ASCII characters came out right (e.g. ą ę ł ż in Polish) and that the table of contents makes sense.
 - If the project has internal domains, environment names or table names that are missing from `docs/user-guide/.leak-patterns.txt`, propose adding them.
 

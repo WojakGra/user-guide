@@ -85,6 +85,29 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out = run("scan_leaks.py", docs, cwd=tmp)
     assert code == 1 and out.count("faq.md:3") == 2, out
 
+    # scan_leaks reads a DOCX with its footers and link targets: a template's own text
+    # reaches the customer there and is in no .md file
+    guide_docx = Path(tmp) / "guide.docx"
+    with zipfile.ZipFile(guide_docx, "w") as z:
+        z.writestr("word/document.xml", "<w:p><w:r><w:t>Kliknij Faktury.</w:t></w:r></w:p>")
+        z.writestr(
+            "word/footer1.xml",
+            '<w:p><w:pPr/><w:r><w:t xml:space="preserve">Intranet: http://local</w:t></w:r>'
+            "<w:r><w:t>host:3000 &amp; more</w:t></w:r></w:p>",
+        )
+        z.writestr(
+            "word/_rels/footer1.xml.rels",
+            '<Relationship Id="r1" Target="https://staging.example.com/x" TargetMode="External"/>'
+            '<Relationship Id="r2" Target="media/staging.png"/>',
+        )
+    code, out = run("scan_leaks.py", guide_docx, cwd=tmp)
+    assert code == 1 and "guide.docx:footer1:1  [localhost]" in out, out
+    assert "host:3000 & more" in out, out
+    assert out.count("staging.example.com") == 1 and "media/" not in out, out
+    write(Path(tmp) / "broken.docx", "not a zip")
+    code, out = run("scan_leaks.py", Path(tmp) / "broken.docx", cwd=tmp)
+    assert code != 0 and "Not a DOCX" in out, out
+
     # build_pdf: file-name slug, links between pages, language
     assert build_pdf.slug("Księgowość Żółw") == "ksiegowosc-zolw"
     assert build_pdf.guide_lang(docs, None) == "pl"
@@ -121,7 +144,24 @@ with tempfile.TemporaryDirectory() as tmp:
     assert code == 0 and pdf_out.is_file() and "PDF: " in out, out
     # LibreOffice leaves the contents field empty, so its PDF gets none and says so
     assert "has no table of contents" in out, out
-    pdf_out.unlink()
+
+    # the copy for LibreOffice failing does not take the finished DOCX down with it,
+    # and the PDF of the earlier run does not stay behind as if it were this run's
+    half = Path(tmp).resolve() / "bin-half"
+    fake_tool(
+        half / "pandoc",
+        'case "$*" in *--toc*) ;; *) echo boom >&2; exit 1 ;; esac\n'
+        'while [ $# -gt 1 ]; do [ "$1" = -o ] && : > "$2"; shift; done',
+    )
+    code, out = run(*args, cwd=root, env={"PATH": str(half)})
+    assert code == 0 and "DOCX: " in out and "No PDF (boom)" in out, out
+    assert not pdf_out.exists(), out
+
+    # a pandoc that fails without a message still counts as a failure
+    silent = Path(tmp).resolve() / "bin-silent"
+    fake_tool(silent / "pandoc", "exit 1")
+    code, out = run(*args, cwd=root, env={"PATH": str(silent)})
+    assert code == 2 and "Could not build the DOCX" in out and "exited with 1" in out, out
 
     if shutil.which("pandoc"):
         ref = root / "real.docx"
