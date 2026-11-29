@@ -207,14 +207,16 @@ def compile_docx(src, docx, reference, toc_title, cwd):
     if toc_title:  # pandoc does not translate this heading in DOCX
         cmd += ["--toc", "-M", f"toc-title={toc_title}"]
     r = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
-    return None if r.returncode == 0 else r.stderr.strip()[:300]
+    if r.returncode == 0:
+        return None
+    return r.stderr.strip()[:300] or f"pandoc exited with {r.returncode}"
 
 
 def docx_to_pdf(docx, outdir):
-    """PDF of the DOCX in outdir, made by LibreOffice. Returns why there is none, or None."""
+    """PDF of the DOCX in outdir, made by LibreOffice. Returns why there is none, or None.
+    soffice can exit 0 without writing anything, so the file decides: the caller removes
+    a PDF left by an earlier run first."""
     pdf = outdir / docx.with_suffix(".pdf").name
-    # soffice can exit 0 without writing anything; a PDF from an earlier run would hide that
-    pdf.unlink(missing_ok=True)
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
     if not soffice:
         return "LibreOffice (soffice) not found"
@@ -304,17 +306,16 @@ def main():
     )
     if reference:  # fonts come from the template, --font does not apply
         docx = pdf.with_suffix(".docx")
-        # The contents are a field that Word fills in and LibreOffice leaves empty,
-        # so LibreOffice converts a copy without one.
-        plain = build / docx.name
-        error = compile_docx(src, docx, reference, s["toc"], build) or compile_docx(
-            src, plain, reference, None, build
-        )
+        error = compile_docx(src, docx, reference, s["toc"], build)
         if error:
             print(f"Could not build the DOCX:\n{error}")
             return 2
         print(f"DOCX: {docx}")
-        no_pdf = docx_to_pdf(plain, out)
+        # The contents are a field that Word fills in and LibreOffice leaves empty,
+        # so LibreOffice converts a copy without one. The DOCX above stands either way.
+        plain = build / docx.name
+        pdf.unlink(missing_ok=True)  # one from an earlier run would pass for this run's
+        no_pdf = compile_docx(src, plain, reference, None, build) or docx_to_pdf(plain, out)
         engine = "none, DOCX only" if no_pdf else "libreoffice"
         b.warnings.append(
             f"No PDF ({no_pdf}). Open the DOCX in Word and export it to PDF."

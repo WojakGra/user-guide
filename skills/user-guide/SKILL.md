@@ -67,7 +67,7 @@ Paths are relative to the directory that contains this SKILL.md. In the referenc
 - `scripts/check_tools.sh`: checks for pandoc, typst, xelatex, soffice, mmdc, pdftotext, git, the font
 - `scripts/verify_labels.py [docs] [code_dirs...]`: checks that every bolded label exists in the code
 - `scripts/build_pdf.py`: assembles and compiles the PDF, detects a draft by itself; `--reference-doc <template.docx>` builds it in the user's own DOCX template
-- `scripts/scan_leaks.py <pdf|md|directory>`: looks for internal data
+- `scripts/scan_leaks.py <pdf|docx|md|directory>`: looks for internal data
 
 Run the scripts instead of reproducing their logic by hand. They give the same result every time.
 
