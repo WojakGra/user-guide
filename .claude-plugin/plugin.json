@@ -1,0 +1,8 @@
+{
+  "name": "user-guide",
+  "version": "0.1.0",
+  "description": "End-user guides for applications: written from the code, refreshed after changes, exported to PDF with a leak scan.",
+  "author": {
+    "name": "Jakub Wojdziak"
+  }
+}

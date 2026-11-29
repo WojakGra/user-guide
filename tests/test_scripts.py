@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Smoke test for the skill's scripts. Run: python3 tests/test_scripts.py
+
+Builds a small guide in a temporary directory and checks each script against it.
+The PDF build runs only when pandoc and typst or xelatex are installed.
+"""
+
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent / "skills" / "user-guide" / "scripts"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+import build_pdf  # noqa: E402
+
+
+def run(script, *args, cwd):
+    r = subprocess.run(
+        [sys.executable, str(SCRIPTS / script), *map(str, args)],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+    )
+    return r.returncode, r.stdout + r.stderr
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp).resolve() / "my project"
+    docs = root / "docs" / "user-guide"
+    write(root / "src" / "pl.json", '{"a": "Faktury", "b": "Zatwierd\\u017a i wy\\u015blij"}')
+    write(
+        docs / "README.md",
+        "# Guide\n- [Issue](tasks/issue-invoice.md)\n- [Add](tasks/add-customer.md)\n"
+        "- [New](changelog.md)\n",
+    )
+    issue = docs / "tasks" / "issue-invoice.md"
+    write(
+        issue,
+        "<!-- sources: src/pl.json -->\n\n# Jak wystawić fakturę\n\n"
+        "Zobacz [Jak dodać klienta](add-customer.md) i [stare](gone.md).\n\n"
+        "1. Kliknij **Faktury**, potem **Zatwierdź i wyślij**.\n",
+    )
+    add = docs / "tasks" / "add-customer.md"
+    write(add, "# How to add a customer\n\n1. Select a customer from the list.\n")
+    write(
+        docs / "changelog.md",
+        "# Co nowego\n\n## Wersja 0.2.0\n\n- **Zmiana:** **Wystaw i wyślij** to teraz "
+        "**Zatwierdź i wyślij**.\n",
+    )
+    write(docs / "VERSION", "0.2.0\n")
+    write(docs / ".doc-state.json", '{"lang": "pl"}')
+
+    # verify_labels: the renamed label in changelog.md is not reported, a wrong one is
+    code, out = run("verify_labels.py", docs, root, cwd=root)
+    assert code == 0, out
+    write(docs / "tasks" / "typo.md", "# Typo\n\nKliknij **Fakturyy**.\n")
+    code, out = run("verify_labels.py", docs, root, cwd=root)
+    assert code == 1 and "Fakturyy" in out, out
+
+    # scan_leaks: plain English passes; project patterns load from any working directory
+    code, out = run("scan_leaks.py", docs, cwd=root)
+    assert code == 0, out
+    write(docs / ".leak-patterns.txt", "intranet\\.example\n")
+    write(docs / "faq.md", "# FAQ\n\nOpen http://localhost:3000 or intranet.example.\n")
+    code, out = run("scan_leaks.py", docs, cwd=tmp)
+    assert code == 1 and "[localhost]" in out and "[intranet\\.example]" in out, out
+    write(docs / "faq.md", "# FAQ\n\nRun SELECT id FROM users, it throws a TypeError.\n")
+    code, out = run("scan_leaks.py", docs, cwd=tmp)
+    assert code == 1 and out.count("faq.md:3") == 2, out
+
+    # build_pdf: file-name slug, links between pages, language
+    assert build_pdf.slug("Księgowość Żółw") == "ksiegowosc-zolw"
+    assert build_pdf.guide_lang(docs, None) == "pl"
+    files = build_pdf.chapter_order(docs)
+    assert files == [issue, add, docs / "changelog.md"], files
+    b = build_pdf.Builder(docs, docs / "build", files, build_pdf.STRINGS["pl"])
+    text = b.process(issue)
+    assert "# Jak wystawić fakturę {#page-tasks-issue-invoice}" in text, text
+    assert "[Jak dodać klienta](#page-tasks-add-customer)" in text, text
+    assert "i stare." in text and len(b.warnings) == 1, (text, b.warnings)
+    assert "sources" not in text
+
+    if shutil.which("pandoc") and (shutil.which("typst") or shutil.which("xelatex")):
+        code, out = run("build_pdf.py", "--project", "Księgowość Żółw", cwd=root)
+        assert code == 0, out
+        assert (docs / "output" / "instrukcja-ksiegowosc-zolw-v0.2.0.pdf").is_file(), out
+        assert "Not linked in README.md" in out and "tasks/typo.md" in out, out
+        print("PDF build: checked")
+    else:
+        print("PDF build: skipped (pandoc with typst or xelatex not installed)")
+
+print("OK")

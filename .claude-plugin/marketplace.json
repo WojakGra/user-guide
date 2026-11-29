@@ -1,0 +1,14 @@
+{
+  "name": "user-guide",
+  "description": "A skill that writes and maintains end-user guides for applications.",
+  "owner": {
+    "name": "Jakub Wojdziak"
+  },
+  "plugins": [
+    {
+      "name": "user-guide",
+      "source": "./",
+      "description": "End-user guides for applications: create, refresh, PDF."
+    }
+  ]
+}
