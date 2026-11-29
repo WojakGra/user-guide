@@ -1,0 +1,27 @@
+{
+  "name": "user-guide",
+  "version": "0.1.0",
+  "description": "End-user guides for applications: written from the code, refreshed after changes, exported to PDF with a leak scan.",
+  "author": {
+    "name": "Jakub Wojdziak"
+  },
+  "homepage": "https://github.com/WojakGra/user-guide",
+  "repository": "https://github.com/WojakGra/user-guide",
+  "license": "MIT",
+  "keywords": ["documentation", "user-guide", "pdf"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "User Guide",
+    "shortDescription": "End-user guides written from the code",
+    "longDescription": "Writes an end-user guide for an application from its code, refreshes it after code changes without overwriting manual edits, and builds a PDF scanned for leaked internal data.",
+    "developerName": "Jakub Wojdziak",
+    "category": "Productivity",
+    "capabilities": ["Instructions"],
+    "websiteURL": "https://github.com/WojakGra/user-guide",
+    "defaultPrompt": [
+      "Write a user guide for this application.",
+      "Refresh the guide after the latest changes.",
+      "Make a PDF of the guide."
+    ]
+  }
+}

@@ -5,6 +5,7 @@ Builds a small guide in a temporary directory and checks each script against it.
 The PDF build runs only when pandoc and typst or xelatex are installed.
 """
 
+import json
 import shutil
 import subprocess
 import sys
@@ -143,5 +144,13 @@ with tempfile.TemporaryDirectory() as tmp:
         print("PDF build: checked")
     else:
         print("PDF build: skipped (pandoc with typst or xelatex not installed)")
+
+# Claude Code and Codex install the same plugin, so their manifests must agree
+REPO = SCRIPTS.parents[2]
+versions = {
+    p: json.loads((REPO / p / "plugin.json").read_text())["version"]
+    for p in (".claude-plugin", ".codex-plugin")
+}
+assert len(set(versions.values())) == 1, f"plugin.json versions differ: {versions}"
 
 print("OK")

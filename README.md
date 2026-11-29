@@ -12,10 +12,25 @@ The guide can be in any language. File names and markers in the guide stay in En
 
 ### Claude Code plugin
 
+Send these as two separate prompts:
+
 ```
 /plugin marketplace add WojakGra/user-guide
+```
+```
 /plugin install user-guide@user-guide
 ```
+
+In the Claude Code Desktop app the same commands work in the Code tab, or use **+** → **Plugins** → **Add plugin**.
+
+### Codex plugin
+
+```bash
+codex plugin marketplace add WojakGra/user-guide
+codex plugin add user-guide@user-guide
+```
+
+Start a new thread afterwards. The Codex desktop app picks the plugin up after a restart.
 
 ### Any agent
 
@@ -64,6 +79,10 @@ docs/user-guide/output/
 ```
 
 If you don't want the skill to edit `.gitignore`, say so in the prompt and add the lines yourself.
+
+## Working on this repository
+
+Agents changing the repository read [AGENTS.md](AGENTS.md) (Claude Code reaches it through `CLAUDE.md`).
 
 ## Tests
 
