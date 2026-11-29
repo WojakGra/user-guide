@@ -41,4 +41,5 @@ Format: `references/examples.md`, section "Task list for approval". Group the ta
 
 - `python3 <skill>/scripts/verify_labels.py docs/user-guide <code directories>`. Every missing label is either a mistake to fix or a TODO.
 - Check that every page has a sources comment.
+- For a web application, ask whether to take the screenshots now (`references/screenshots.md`).
 - Final report as described in SKILL.md.

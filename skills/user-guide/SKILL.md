@@ -1,6 +1,6 @@
 ---
 name: user-guide
-description: Creates, refreshes and exports to PDF an end-user guide for an application, a "how to use the app" manual organised around user tasks and derived from the code (screens, routing, forms, i18n, error messages). Use whenever someone asks for a user guide, user manual, help center, user-facing FAQ, customer documentation or a PDF of the guide, or wants an existing guide updated or synced with the code, even if the word "guide" never comes up and in any language (e.g. Polish "instrukcja obsługi"). Do not use for technical documentation aimed at developers (API docs, architecture, developer README).
+description: Creates, refreshes and exports to PDF an end-user guide for an application, a "how to use the app" manual organised around user tasks and derived from the code (screens, routing, forms, i18n, error messages). Use whenever someone asks for a user guide, user manual, help center, user-facing FAQ, customer documentation, a PDF of the guide or screenshots for it, or wants an existing guide updated or synced with the code, even if the word "guide" never comes up and in any language (e.g. Polish "instrukcja obsługi"). Do not use for technical documentation aimed at developers (API docs, architecture, developer README).
 ---
 
 # User guide
@@ -17,6 +17,7 @@ This skill writes documentation for the people who click through the application
 | No `docs/user-guide/`                         | Creation              | `references/creating.md`                                      |
 | `docs/user-guide/` exists                     | Refresh               | `references/refreshing.md`                                    |
 | Request for a PDF or export                   | PDF                   | `references/pdf.md`                                           |
+| Request for screenshots, web application      | Screenshots           | `references/screenshots.md`                                   |
 | Request to start over, and the guide exists   | Archive, then create  | `references/refreshing.md`, section "Rewriting from scratch"  |
 
 Before you write or change any page, read `references/examples.md`. It shows the difference between a page that helps the user and a page that only looks like documentation.
@@ -62,6 +63,7 @@ Paths are relative to the directory that contains this SKILL.md. In the referenc
 - `assets/task-template.md`: template of a task page
 - `assets/doc-state.example.json`: format of the state file
 - `assets/leak-patterns.txt`: default scan patterns
+- `assets/mark.js`: run in the application's page, draws a frame and a step number on an element before a screenshot
 - `scripts/check_tools.sh`: checks for pandoc, typst, xelatex, soffice, mmdc, pdftotext, git, the font
 - `scripts/verify_labels.py [docs] [code_dirs...]`: checks that every bolded label exists in the code
 - `scripts/build_pdf.py`: assembles and compiles the PDF, detects a draft by itself; `--reference-doc <template.docx>` builds it in the user's own DOCX template
