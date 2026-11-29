@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "skills" / "user-guide" / "scripts"
@@ -17,10 +18,11 @@ sys.path.insert(0, str(SCRIPTS))
 import build_pdf  # noqa: E402
 
 
-def run(script, *args, cwd):
+def run(script, *args, cwd, env=None):
     r = subprocess.run(
         [sys.executable, str(SCRIPTS / script), *map(str, args)],
         cwd=cwd,
+        env=env,
         capture_output=True,
         text=True,
     )
@@ -30,6 +32,12 @@ def run(script, *args, cwd):
 def write(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+
+
+def fake_tool(path, body):
+    """A stand-in executable, so the DOCX path is checked without pandoc or LibreOffice."""
+    write(path, "#!/bin/sh\n" + body + "\n")
+    path.chmod(0o755)
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -87,6 +95,45 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "[Jak dodać klienta](#page-tasks-add-customer)" in text, text
     assert "i stare." in text and len(b.warnings) == 1, (text, b.warnings)
     assert "sources" not in text
+
+    # build_pdf --reference-doc: a DOCX in the template's styles, a PDF only with LibreOffice
+    code, out = run("build_pdf.py", "--reference-doc", "nope.docx", cwd=root)
+    assert code != 0 and "Template not found" in out, out
+    fake = Path(tmp).resolve() / "bin"
+    fake_tool(  # records its arguments, creates the file named after -o
+        fake / "pandoc",
+        'echo "$@" >> "$0.args"\nwhile [ $# -gt 1 ]; do [ "$1" = -o ] && : > "$2"; shift; done',
+    )
+    write(root / "brand.docx", "")
+    args = ("build_pdf.py", "--project", "Księgowość Żółw", "--reference-doc", "brand.docx")
+    docx_out = docs / "output" / "instrukcja-ksiegowosc-zolw-v0.2.0.docx"
+    pdf_out = docx_out.with_suffix(".pdf")
+    code, out = run(*args, cwd=root, env={"PATH": str(fake)})
+    assert code == 0 and docx_out.is_file(), out
+    called = (fake / "pandoc.args").read_text(encoding="utf-8")
+    assert f"--reference-doc={root / 'brand.docx'}" in called, called
+    assert "toc-title=Spis treści" in called, called
+    assert not pdf_out.exists() and "export it to PDF" in out, out
+    # soffice --headless --convert-to pdf --outdir <dir> <docx>
+    fake_tool(fake / "soffice", 'f=${6##*/}; : > "$5/${f%.docx}.pdf"')
+    code, out = run(*args, cwd=root, env={"PATH": str(fake)})
+    assert code == 0 and pdf_out.is_file() and "PDF: " in out, out
+    # LibreOffice leaves the contents field empty, so its PDF gets none and says so
+    assert "has no table of contents" in out, out
+    pdf_out.unlink()
+
+    if shutil.which("pandoc"):
+        ref = root / "real.docx"
+        subprocess.run(
+            ["pandoc", "-o", ref, "--print-default-data-file", "reference.docx"], check=True
+        )
+        code, out = run(*args[:-1], ref, cwd=root)
+        assert code == 0, out
+        text = zipfile.ZipFile(docx_out).read("word/document.xml").decode("utf-8")
+        assert "Spis treści" in text and "Jak wystawić fakturę" in text, text[:2000]
+        print("DOCX build: checked")
+    else:
+        print("DOCX build: checked with a fake pandoc only (pandoc not installed)")
 
     if shutil.which("pandoc") and (shutil.which("typst") or shutil.which("xelatex")):
         code, out = run("build_pdf.py", "--project", "Księgowość Żółw", cwd=root)

@@ -45,7 +45,7 @@ Git, the scripts and the PDF need an agent that can read the project repository 
 
 - python3 (3.9+), git
 - PDF: pandoc + typst (or xelatex)
-- optional: mermaid-cli (`mmdc`), `pdftotext` (poppler), the IBM Plex Sans font
+- optional: mermaid-cli (`mmdc`), `pdftotext` (poppler), the IBM Plex Sans font, LibreOffice (PDF from a DOCX template)
 
 Check: `bash skills/user-guide/scripts/check_tools.sh`
 
@@ -54,6 +54,7 @@ Check: `bash skills/user-guide/scripts/check_tools.sh`
 - "Write a user guide for this application"
 - "Refresh the guide after the latest changes"
 - "Make a PDF of the guide"
+- "Make the guide in our company template, it is in `brand.docx`"
 
 When the skill creates the guide, it adds these lines to the project's `.gitignore`:
 

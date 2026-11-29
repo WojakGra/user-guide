@@ -13,6 +13,7 @@ check() {  # name, version flag, description
 check pandoc    --version "required for the PDF"
 check typst     --version "PDF engine (preferred)"
 check xelatex   --version "PDF engine (fallback)"
+check soffice   --version "only to turn a DOCX template build into a PDF"
 check mmdc      --version "only for Mermaid diagrams"
 check pdftotext -v        "for the leak scan of the PDF"
 check git       --version "for the refresh mode"

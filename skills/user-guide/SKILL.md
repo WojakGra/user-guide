@@ -62,9 +62,9 @@ Paths are relative to the directory that contains this SKILL.md. In the referenc
 - `assets/task-template.md`: template of a task page
 - `assets/doc-state.example.json`: format of the state file
 - `assets/leak-patterns.txt`: default scan patterns
-- `scripts/check_tools.sh`: checks for pandoc, typst, xelatex, mmdc, pdftotext, git, the font
+- `scripts/check_tools.sh`: checks for pandoc, typst, xelatex, soffice, mmdc, pdftotext, git, the font
 - `scripts/verify_labels.py [docs] [code_dirs...]`: checks that every bolded label exists in the code
-- `scripts/build_pdf.py`: assembles and compiles the PDF, detects a draft by itself
+- `scripts/build_pdf.py`: assembles and compiles the PDF, detects a draft by itself; `--reference-doc <template.docx>` builds it in the user's own DOCX template
 - `scripts/scan_leaks.py <pdf|md|directory>`: looks for internal data
 
 Run the scripts instead of reproducing their logic by hand. They give the same result every time.

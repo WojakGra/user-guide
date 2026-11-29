@@ -4,8 +4,11 @@
 Usage:
   python3 build_pdf.py [--docs docs/user-guide] [--project "Name"] [--author "Company"]
                        [--title "Title"] [--lang en] [--font "IBM Plex Sans"]
+                       [--reference-doc template.docx]
 
 Engine: typst, falling back to xelatex. The script installs nothing.
+With --reference-doc the guide is built as DOCX in the styles of that template,
+then converted to PDF by LibreOffice when it is installed.
 Language: --lang, else "lang" in .doc-state.json, else "en".
 A draft (-DRAFT) is produced automatically when there are open TODOs,
 unchecked items in screenshots-todo.md or missing images.
@@ -41,6 +44,7 @@ STRINGS = {
         "draft": "DRAFT – do not send to the customer",
         "no_image": "Missing screenshot: {alt}",
         "no_diagram": "Diagram omitted",
+        "toc": "Table of Contents",
     },
     "pl": {
         "file": "instrukcja",
@@ -49,6 +53,7 @@ STRINGS = {
         "draft": "WERSJA ROBOCZA – nie wysyłać klientowi",
         "no_image": "Brak zrzutu: {alt}",
         "no_diagram": "Diagram pominięty",
+        "toc": "Spis treści",
     },
 }
 
@@ -195,6 +200,34 @@ def compile_pdf(src, pdf, font, cwd):
     return None, None, errors
 
 
+def compile_docx(src, docx, reference, toc_title, cwd):
+    """DOCX in the styles of the reference document, with a table of contents when
+    toc_title is given. Returns pandoc's error, or None."""
+    cmd = ["pandoc", str(src), "-o", str(docx), f"--reference-doc={reference}"]
+    if toc_title:  # pandoc does not translate this heading in DOCX
+        cmd += ["--toc", "-M", f"toc-title={toc_title}"]
+    r = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
+    return None if r.returncode == 0 else r.stderr.strip()[:300]
+
+
+def docx_to_pdf(docx, outdir):
+    """PDF of the DOCX in outdir, made by LibreOffice. Returns why there is none, or None."""
+    pdf = outdir / docx.with_suffix(".pdf").name
+    # soffice can exit 0 without writing anything; a PDF from an earlier run would hide that
+    pdf.unlink(missing_ok=True)
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice:
+        return "LibreOffice (soffice) not found"
+    r = subprocess.run(
+        [soffice, "--headless", "--convert-to", "pdf", "--outdir", str(outdir), str(docx)],
+        capture_output=True,
+        text=True,
+    )
+    if not pdf.is_file():
+        return f"LibreOffice failed: {(r.stderr or r.stdout).strip()[:300]}"
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -205,8 +238,12 @@ def main():
     ap.add_argument("--title")
     ap.add_argument("--lang")
     ap.add_argument("--font", default="IBM Plex Sans")
+    ap.add_argument("--reference-doc", help="a .docx template whose styles the guide takes")
     a = ap.parse_args()
 
+    reference = Path(a.reference_doc).resolve() if a.reference_doc else None
+    if reference and not reference.is_file():
+        sys.exit(f"Template not found: {reference}")
     if not shutil.which("pandoc"):
         sys.exit(
             "pandoc not found. Install it and run again; this script installs nothing."
@@ -261,25 +298,47 @@ def main():
     src = build / "guide.md"
     src.write_text(header + body, encoding="utf-8")
 
-    font_ok = font_available(a.font)
-    if font_ok is False:
-        b.warnings.append(f"Font {a.font} is not installed, used the default font.")
     pdf = (
         out
         / f"{s['file']}-{slug(a.project)}-v{version}{'-DRAFT' if draft else ''}.pdf"
     )
-    engine, font_used, errors = compile_pdf(
-        src, pdf, None if font_ok is False else a.font, build
-    )
+    if reference:  # fonts come from the template, --font does not apply
+        docx = pdf.with_suffix(".docx")
+        # The contents are a field that Word fills in and LibreOffice leaves empty,
+        # so LibreOffice converts a copy without one.
+        plain = build / docx.name
+        error = compile_docx(src, docx, reference, s["toc"], build) or compile_docx(
+            src, plain, reference, None, build
+        )
+        if error:
+            print(f"Could not build the DOCX:\n{error}")
+            return 2
+        print(f"DOCX: {docx}")
+        no_pdf = docx_to_pdf(plain, out)
+        engine = "none, DOCX only" if no_pdf else "libreoffice"
+        b.warnings.append(
+            f"No PDF ({no_pdf}). Open the DOCX in Word and export it to PDF."
+            if no_pdf
+            else "The PDF has no table of contents, LibreOffice cannot fill it in. "
+            "For one, open the DOCX in Word, update the contents and export the PDF there."
+        )
+    else:
+        no_pdf = None
+        font_ok = font_available(a.font)
+        if font_ok is False:
+            b.warnings.append(f"Font {a.font} is not installed, used the default font.")
+        engine, font_used, errors = compile_pdf(
+            src, pdf, None if font_ok is False else a.font, build
+        )
+        if not engine:
+            print("Could not build the PDF:")
+            print("\n".join(errors))
+            return 2
+        if a.font and font_ok is not False and font_used is None:
+            b.warnings.append(f"Compiling with font {a.font} failed, used the default font.")
 
-    if not engine:
-        print("Could not build the PDF:")
-        print("\n".join(errors))
-        return 2
-    if a.font and font_ok is not False and font_used is None:
-        b.warnings.append(f"Compiling with font {a.font} failed, used the default font.")
-
-    print(f"PDF: {pdf}")
+    if not no_pdf:
+        print(f"PDF: {pdf}")
     print(
         f"Status: {'DRAFT' if draft else 'FINAL'} | version {version} | language {lang} | "
         f"engine {engine} | chapters {len(files)}"
