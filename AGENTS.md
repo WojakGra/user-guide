@@ -6,7 +6,7 @@ This repository ships one Agent Skill, `user-guide`, packaged as a plugin for Cl
 
 - `skills/user-guide/SKILL.md`: the entry point an agent reads when the skill triggers. Details live in `references/`, templates and data in `assets/`, helper scripts in `scripts/`.
 - `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`: the Claude Code plugin and its marketplace.
-- `.codex-plugin/plugin.json` and `.agents/plugins/marketplace.json`: the Codex plugin and its marketplace. The Codex marketplace installs from the `main` branch on GitHub.
+- `.codex-plugin/plugin.json` and `.agents/plugins/marketplace.json`: the Codex plugin and its marketplace. The Codex marketplace installs from the tag in its `ref` on GitHub, so bump that `ref` after tagging a new release.
 - `tests/test_scripts.py`: smoke test for the scripts. `tests/test-prompts.md`: prompts to try by hand on a real project.
 
 ## Rules
