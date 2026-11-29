@@ -145,6 +145,16 @@ with tempfile.TemporaryDirectory() as tmp:
     else:
         print("PDF build: skipped (pandoc with typst or xelatex not installed)")
 
+# mark.js runs in the browser of whoever uses the skill; here only that it still parses
+MARK = SCRIPTS.parent / "assets" / "mark.js"
+assert MARK.is_file(), MARK
+if shutil.which("node"):
+    r = subprocess.run(["node", "--check", str(MARK)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    print("mark.js: syntax checked")
+else:
+    print("mark.js: skipped (node not installed)")
+
 # Claude Code and Codex install the same plugin, so their manifests must agree
 REPO = SCRIPTS.parents[2]
 versions = {

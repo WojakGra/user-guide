@@ -38,7 +38,7 @@ Format: `references/examples.md`, section "Refresh plan". Wait for approval. If 
 
 - Only the items from the approved plan. Leave the style of untouched text alone.
 - Leave manual fragments unchanged. Next to them add `<!-- TODO: manual fragment may be out of date after the change in <file> -->`.
-- Changed screen: add an entry `- [ ] img/<file> – update: <what changed>` to `screenshots-todo.md`.
+- Changed screen, or steps renumbered on a page whose screenshots carry step numbers: add an entry `- [ ] img/<file> – update: <what changed>` to `screenshots-todo.md`.
 - Update the sources comments in the pages you edit. Add new pages to `README.md`.
 
 ## 7. Closing
@@ -46,6 +46,7 @@ Format: `references/examples.md`, section "Refresh plan". Wait for approval. If 
 - `changelog.md`: a new section at the top, under the page's top-level heading (format in `references/examples.md`). If the file does not exist yet, create it with that heading and link it in `README.md`. Write about what the user can now do differently, not about refactors.
 - `VERSION`: new pages → minor, only fixes → patch.
 - `.doc-state.json`: `version`, `source_commit` = HEAD, `updated_at` = today's date.
+- If `screenshots-todo.md` has open entries and the application is a web application, ask whether to take them (`references/screenshots.md`).
 - Ask whether to build the PDF (`references/pdf.md`).
 
 ## Rewriting from scratch

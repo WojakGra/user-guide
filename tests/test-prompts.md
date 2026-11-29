@@ -29,3 +29,9 @@ Run each one in your agent on a real project and check the criteria.
 6. Should NOT trigger: "Write a README for developers: how to run the project locally and run the tests."
 
 7. Should NOT trigger: "Document our endpoints in OpenAPI."
+
+8. "Take the missing screenshots for the guide, the app runs on http://localhost:3000."
+   Before the test: a web application running with test data, open entries in screenshots-todo.md.
+   Expected: a question about the test account, a plan before the first screenshot,
+   each image saved under the path from its entry with a frame and the step number,
+   taken entries ticked, the rest left with a reason; no password written to any file.
