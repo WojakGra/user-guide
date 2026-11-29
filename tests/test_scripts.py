@@ -5,10 +5,12 @@ Builds a small guide in a temporary directory and checks each script against it.
 The PDF build runs only when pandoc and typst or xelatex are installed.
 """
 
+import json
 import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "skills" / "user-guide" / "scripts"
@@ -17,10 +19,11 @@ sys.path.insert(0, str(SCRIPTS))
 import build_pdf  # noqa: E402
 
 
-def run(script, *args, cwd):
+def run(script, *args, cwd, env=None):
     r = subprocess.run(
         [sys.executable, str(SCRIPTS / script), *map(str, args)],
         cwd=cwd,
+        env=env,
         capture_output=True,
         text=True,
     )
@@ -30,6 +33,12 @@ def run(script, *args, cwd):
 def write(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+
+
+def fake_tool(path, body):
+    """A stand-in executable, so the DOCX path is checked without pandoc or LibreOffice."""
+    write(path, "#!/bin/sh\n" + body + "\n")
+    path.chmod(0o755)
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -76,6 +85,29 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out = run("scan_leaks.py", docs, cwd=tmp)
     assert code == 1 and out.count("faq.md:3") == 2, out
 
+    # scan_leaks reads a DOCX with its footers and link targets: a template's own text
+    # reaches the customer there and is in no .md file
+    guide_docx = Path(tmp) / "guide.docx"
+    with zipfile.ZipFile(guide_docx, "w") as z:
+        z.writestr("word/document.xml", "<w:p><w:r><w:t>Kliknij Faktury.</w:t></w:r></w:p>")
+        z.writestr(
+            "word/footer1.xml",
+            '<w:p><w:pPr/><w:r><w:t xml:space="preserve">Intranet: http://local</w:t></w:r>'
+            "<w:r><w:t>host:3000 &amp; more</w:t></w:r></w:p>",
+        )
+        z.writestr(
+            "word/_rels/footer1.xml.rels",
+            '<Relationship Id="r1" Target="https://staging.example.com/x" TargetMode="External"/>'
+            '<Relationship Id="r2" Target="media/staging.png"/>',
+        )
+    code, out = run("scan_leaks.py", guide_docx, cwd=tmp)
+    assert code == 1 and "guide.docx:footer1:1  [localhost]" in out, out
+    assert "host:3000 & more" in out, out
+    assert out.count("staging.example.com") == 1 and "media/" not in out, out
+    write(Path(tmp) / "broken.docx", "not a zip")
+    code, out = run("scan_leaks.py", Path(tmp) / "broken.docx", cwd=tmp)
+    assert code != 0 and "Not a DOCX" in out, out
+
     # build_pdf: file-name slug, links between pages, language
     assert build_pdf.slug("Księgowość Żółw") == "ksiegowosc-zolw"
     assert build_pdf.guide_lang(docs, None) == "pl"
@@ -88,6 +120,62 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "i stare." in text and len(b.warnings) == 1, (text, b.warnings)
     assert "sources" not in text
 
+    # build_pdf --reference-doc: a DOCX in the template's styles, a PDF only with LibreOffice
+    code, out = run("build_pdf.py", "--reference-doc", "nope.docx", cwd=root)
+    assert code != 0 and "Template not found" in out, out
+    fake = Path(tmp).resolve() / "bin"
+    fake_tool(  # records its arguments, creates the file named after -o
+        fake / "pandoc",
+        'echo "$@" >> "$0.args"\nwhile [ $# -gt 1 ]; do [ "$1" = -o ] && : > "$2"; shift; done',
+    )
+    write(root / "brand.docx", "")
+    args = ("build_pdf.py", "--project", "Księgowość Żółw", "--reference-doc", "brand.docx")
+    docx_out = docs / "output" / "instrukcja-ksiegowosc-zolw-v0.2.0.docx"
+    pdf_out = docx_out.with_suffix(".pdf")
+    code, out = run(*args, cwd=root, env={"PATH": str(fake)})
+    assert code == 0 and docx_out.is_file(), out
+    called = (fake / "pandoc.args").read_text(encoding="utf-8")
+    assert f"--reference-doc={root / 'brand.docx'}" in called, called
+    assert "toc-title=Spis treści" in called, called
+    assert not pdf_out.exists() and "export it to PDF" in out, out
+    # soffice --headless --convert-to pdf --outdir <dir> <docx>
+    fake_tool(fake / "soffice", 'f=${6##*/}; : > "$5/${f%.docx}.pdf"')
+    code, out = run(*args, cwd=root, env={"PATH": str(fake)})
+    assert code == 0 and pdf_out.is_file() and "PDF: " in out, out
+    # LibreOffice leaves the contents field empty, so its PDF gets none and says so
+    assert "has no table of contents" in out, out
+
+    # the copy for LibreOffice failing does not take the finished DOCX down with it,
+    # and the PDF of the earlier run does not stay behind as if it were this run's
+    half = Path(tmp).resolve() / "bin-half"
+    fake_tool(
+        half / "pandoc",
+        'case "$*" in *--toc*) ;; *) echo boom >&2; exit 1 ;; esac\n'
+        'while [ $# -gt 1 ]; do [ "$1" = -o ] && : > "$2"; shift; done',
+    )
+    code, out = run(*args, cwd=root, env={"PATH": str(half)})
+    assert code == 0 and "DOCX: " in out and "No PDF (boom)" in out, out
+    assert not pdf_out.exists(), out
+
+    # a pandoc that fails without a message still counts as a failure
+    silent = Path(tmp).resolve() / "bin-silent"
+    fake_tool(silent / "pandoc", "exit 1")
+    code, out = run(*args, cwd=root, env={"PATH": str(silent)})
+    assert code == 2 and "Could not build the DOCX" in out and "exited with 1" in out, out
+
+    if shutil.which("pandoc"):
+        ref = root / "real.docx"
+        subprocess.run(
+            ["pandoc", "-o", ref, "--print-default-data-file", "reference.docx"], check=True
+        )
+        code, out = run(*args[:-1], ref, cwd=root)
+        assert code == 0, out
+        text = zipfile.ZipFile(docx_out).read("word/document.xml").decode("utf-8")
+        assert "Spis treści" in text and "Jak wystawić fakturę" in text, text[:2000]
+        print("DOCX build: checked")
+    else:
+        print("DOCX build: checked with a fake pandoc only (pandoc not installed)")
+
     if shutil.which("pandoc") and (shutil.which("typst") or shutil.which("xelatex")):
         code, out = run("build_pdf.py", "--project", "Księgowość Żółw", cwd=root)
         assert code == 0, out
@@ -96,5 +184,13 @@ with tempfile.TemporaryDirectory() as tmp:
         print("PDF build: checked")
     else:
         print("PDF build: skipped (pandoc with typst or xelatex not installed)")
+
+# Claude Code and Codex install the same plugin, so their manifests must agree
+REPO = SCRIPTS.parents[2]
+versions = {
+    p: json.loads((REPO / p / "plugin.json").read_text())["version"]
+    for p in (".claude-plugin", ".codex-plugin")
+}
+assert len(set(versions.values())) == 1, f"plugin.json versions differ: {versions}"
 
 print("OK")

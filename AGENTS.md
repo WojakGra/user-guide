@@ -1,0 +1,18 @@
+# Working on user-guide
+
+This repository ships one Agent Skill, `user-guide`, packaged as a plugin for Claude Code and Codex. These notes are for agents changing the repository, not for agents using the skill.
+
+## Layout
+
+- `skills/user-guide/SKILL.md`: the entry point an agent reads when the skill triggers. Details live in `references/`, templates and data in `assets/`, helper scripts in `scripts/`.
+- `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`: the Claude Code plugin and its marketplace.
+- `.codex-plugin/plugin.json` and `.agents/plugins/marketplace.json`: the Codex plugin and its marketplace. The Codex marketplace installs from the `main` branch on GitHub.
+- `tests/test_scripts.py`: smoke test for the scripts. `tests/test-prompts.md`: prompts to try by hand on a real project.
+
+## Rules
+
+- Run `python3 tests/test_scripts.py` after any change to `scripts/` or the manifests.
+- Scripts use only the Python standard library and must run on Python 3.9. External tools (pandoc, typst, LibreOffice) are called as commands and checked in `scripts/check_tools.sh`.
+- `SKILL.md` and `references/` are instructions for another agent. Keep them short and say why a rule exists. Move detail into `references/` rather than growing `SKILL.md`.
+- Keep the version the same in both `plugin.json` files. The test checks this.
+- Write in English. Guides the skill produces can be in any language, but their file names and markers stay in English.

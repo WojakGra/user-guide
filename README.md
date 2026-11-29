@@ -12,10 +12,25 @@ The guide can be in any language. File names and markers in the guide stay in En
 
 ### Claude Code plugin
 
+Send these as two separate prompts:
+
 ```
 /plugin marketplace add WojakGra/user-guide
+```
+```
 /plugin install user-guide@user-guide
 ```
+
+In the Claude Code Desktop app the same commands work in the Code tab, or use **+** → **Plugins** → **Add plugin**.
+
+### Codex plugin
+
+```bash
+codex plugin marketplace add WojakGra/user-guide
+codex plugin add user-guide@user-guide
+```
+
+Start a new thread afterwards. The Codex desktop app picks the plugin up after a restart.
 
 ### Any agent
 
@@ -45,7 +60,7 @@ Git, the scripts and the PDF need an agent that can read the project repository 
 
 - python3 (3.9+), git
 - PDF: pandoc + typst (or xelatex)
-- optional: mermaid-cli (`mmdc`), `pdftotext` (poppler), the IBM Plex Sans font
+- optional: mermaid-cli (`mmdc`), `pdftotext` (poppler), the IBM Plex Sans font, LibreOffice (PDF from a DOCX template)
 
 Check: `bash skills/user-guide/scripts/check_tools.sh`
 
@@ -54,6 +69,7 @@ Check: `bash skills/user-guide/scripts/check_tools.sh`
 - "Write a user guide for this application"
 - "Refresh the guide after the latest changes"
 - "Make a PDF of the guide"
+- "Make the guide in our company template, it is in `brand.docx`"
 
 When the skill creates the guide, it adds these lines to the project's `.gitignore`:
 
@@ -63,6 +79,10 @@ docs/user-guide/output/
 ```
 
 If you don't want the skill to edit `.gitignore`, say so in the prompt and add the lines yourself.
+
+## Working on this repository
+
+Agents changing the repository read [AGENTS.md](AGENTS.md) (Claude Code reaches it through `CLAUDE.md`).
 
 ## Tests
 
