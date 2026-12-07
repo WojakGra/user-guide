@@ -32,7 +32,9 @@ Leave the version alone in this step. The creation and refresh modes change it.
 
 ## 3. DOCX, plain or in the user's own template
 
-When the user wants a file they can edit in Word, add `--docx`: the guide comes out in pandoc's default styles. When they have a company template in DOCX, add `--reference-doc <path to the .docx>` instead, and the guide takes that template's styles. Either way the script writes `output/<name>.docx` and, if LibreOffice is installed, a PDF next to it. Without LibreOffice it stops at the DOCX and says so: the user opens it in Word and exports the PDF. For the usual typst PDF as well, run the build a second time without these options.
+When the user wants a file they can edit in Word, add `--docx`: the guide comes out in pandoc's default styles. When they have a company template in DOCX, add `--reference-doc <path to the .docx>` instead, and the guide takes that template's styles. Either way the script writes `output/<name>.docx` and, if LibreOffice is installed, `output/<name>-libreoffice.pdf` next to it, under its own name so it never replaces the typst PDF of the same version. Without LibreOffice it stops at the DOCX and says so: the user opens it in Word and exports the PDF. For the usual typst PDF as well, run the build a second time without these options, in either order.
+
+The script checks the DOCX for what makes Word report "unreadable content" (XML that does not parse, missing relationships or content types, lists pointing at definitions that are not there) and exits with 2, listing the problems, when it finds any. Do not hand over such a file: Word offers to repair it and the user sees a broken document. Pandoc drops a template's picture bullets but keeps the lists that use them; the script puts them back, so that case passes.
 
 Edits made in the DOCX do not flow back into the guide by themselves. Bring them back with `references/importing.md`, otherwise the next build overwrites them.
 
@@ -51,7 +53,8 @@ It does not give its own content: a ready-made cover page, text or form fields i
 ## 4. Verification
 
 - `python3 <skill>/scripts/scan_leaks.py <path to the PDF>`. Show every hit with its context. Until a person has explained the hits, do not call the document ready to send. After a build with a DOCX template, scan the DOCX as well (`scan_leaks.py <path to the DOCX>`): it is the file the user exports from Word, and its headers and footers carry the template's own text, which is in no page of the guide.
-- `pdftotext <pdf> - | head -n 60`: check that the guide's non-ASCII characters came out right (e.g. ą ę ł ż in Polish) and that the table of contents makes sense.
+- `pdftotext -enc UTF-8 <pdf> - | head -n 60` (without `-enc`, Windows prints a Latin-1 code page and correct letters look broken): check that the guide's non-ASCII characters came out right (e.g. ą ę ł ż in Polish) and that the table of contents makes sense.
+- A hit a person has looked at and accepted (e.g. the application's own error message that mentions `localhost`) comes back on every build. Only after they accept it, add a regex for that line to `docs/user-guide/.leak-allow.txt`: the scan then counts it instead of listing it. Make the regex match the accepted sentence, not just the pattern (`localhost` alone would hide every future leak of it). Never add a hit nobody has accepted.
 - If the project has internal domains, environment names or table names that are missing from `docs/user-guide/.leak-patterns.txt`, propose adding them.
 
 ## 5. Report

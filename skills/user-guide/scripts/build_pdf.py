@@ -10,8 +10,9 @@ Engine: typst, falling back to xelatex. The script installs nothing. Without the
 pandoc or typst commands it uses the pypandoc_binary and typst packages when
 uv run --with added them (tools.py).
 With --docx the guide is built as DOCX in pandoc's default styles, with
---reference-doc in the styles of that template; either DOCX is then converted
-to PDF by LibreOffice when it is installed.
+--reference-doc in the styles of that template; either DOCX is checked for what
+makes Word report unreadable content, then converted to <name>-libreoffice.pdf
+by LibreOffice when it is installed.
 Language: --lang, else "lang" in .doc-state.json, else "en".
 A draft (-DRAFT) is produced automatically when there are open TODOs,
 unchecked items in screenshots-todo.md or missing images.
@@ -20,11 +21,15 @@ unchecked items in screenshots-todo.md or missing images.
 import argparse
 import datetime
 import json
+import posixpath
 import re
 import shutil
 import sys
 import unicodedata
+import zipfile
 from pathlib import Path
+from urllib.parse import unquote
+from xml.etree import ElementTree
 
 import tools
 
@@ -38,6 +43,11 @@ MERMAID = re.compile(r"```mermaid[^\n]*\n(.*?)```", re.S)
 OPEN_SHOT = re.compile(r"^\s*[-*] \[ \]", re.M)
 SKIP_FILES = {"README.md", "screenshots-todo.md"}
 SKIP_DIRS = {"build", "output"}
+NUMBERING = "word/numbering.xml"
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+PKG_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+CT = "{http://schemas.openxmlformats.org/package/2006/content-types}"
 
 # shortcut: the text this script puts into the PDF exists in en and pl only, other languages get en; add a row when a guide needs one
 STRINGS = {
@@ -226,9 +236,103 @@ def compile_docx(src, docx, reference, toc_title, cwd):
     if toc_title:  # pandoc does not translate this heading in DOCX
         cmd += ["--toc", "-M", f"toc-title={toc_title}"]
     r = tools.run(cmd, cwd=cwd)
-    if r.returncode == 0:
+    if r.returncode:
+        return r.stderr.strip()[:300] or f"pandoc exited with {r.returncode}"
+    if reference:
+        restore_pic_bullets(docx, reference)
+    return None
+
+
+def read_part(docx, name):
+    try:
+        with zipfile.ZipFile(docx) as z:
+            return z.read(name).decode("utf-8")
+    except (OSError, KeyError, zipfile.BadZipFile):
         return None
-    return r.stderr.strip()[:300] or f"pandoc exited with {r.returncode}"
+
+
+def restore_pic_bullets(docx, template):
+    """pandoc drops <w:numPicBullet> from the template's numbering.xml but keeps the
+    w:lvlPicBulletId references to them, and Word then reports unreadable content.
+    Puts the template's picture bullets back. Returns True when it changed the DOCX."""
+    tpl, num = read_part(template, NUMBERING), read_part(docx, NUMBERING)
+    if not tpl or not num or "<w:numPicBullet" in num or "w:lvlPicBulletId" not in num:
+        return False  # nothing lost, or pandoc fixed it
+    bullets = "".join(re.findall(r"<w:numPicBullet\b.*?</w:numPicBullet>", tpl, re.S))
+    root_tpl = re.search(r"<w:numbering\b[^>]*>", tpl)
+    root_out = re.search(r"<w:numbering\b[^>]*>", num)
+    if not bullets or not root_tpl or not root_out:
+        return False
+    root_out = root_out.group(0)
+    have = set(re.findall(r"xmlns:(\w+)=", root_out))
+    extra = "".join(
+        f' xmlns:{p}="{u}"'
+        for p, u in re.findall(r'xmlns:(\w+)="([^"]+)"', root_tpl.group(0))
+        if p not in have
+    )
+    num = num.replace(root_out, root_out[:-1] + extra + ">" + bullets, 1)
+    tmp = docx.with_name(docx.name + ".tmp")
+    with zipfile.ZipFile(docx) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as out:
+        for i in src.infolist():
+            # by name: passing the source ZipInfo makes writestr overwrite its CRC and size
+            data = num.encode("utf-8") if i.filename == NUMBERING else src.read(i.filename)
+            out.writestr(i.filename, data)
+    tmp.replace(docx)
+    return True
+
+
+def docx_problems(docx):
+    """What makes Word report unreadable content, as far as the standard library can
+    tell: parts that do not parse, missing relationship targets or ids, parts without a
+    content type, numbering that points at nothing. Returns a list, empty when fine."""
+    try:
+        z = zipfile.ZipFile(docx)
+    except (OSError, zipfile.BadZipFile):
+        return ["not a DOCX (zip) file"]
+    problems, xml = [], {}
+    with z:
+        names = {n for n in z.namelist() if not n.endswith("/")}
+        for n in sorted(names):
+            if n.endswith((".xml", ".rels")):
+                try:
+                    xml[n] = ElementTree.fromstring(z.read(n))
+                except ElementTree.ParseError as e:
+                    problems.append(f"{n}: {e}")
+    types = xml.get("[Content_Types].xml")
+    if types is None:
+        return problems + ["[Content_Types].xml missing or broken"]
+    defaults = {e.get("Extension", "").lower() for e in types.iter(CT + "Default")}
+    overrides = {e.get("PartName", "").lower() for e in types.iter(CT + "Override")}
+    for n in sorted(names - {"[Content_Types].xml"}):
+        if "/" + n.lower() not in overrides and n.rsplit(".", 1)[-1].lower() not in defaults:
+            problems.append(f"{n}: no content type")
+    # "" is the package itself, its relationships are _rels/.rels
+    for part in [""] + sorted(xml):
+        if part.endswith(".rels") or part == "[Content_Types].xml":
+            continue
+        folder, base = posixpath.split(part)
+        rels = xml.get(posixpath.join(folder, "_rels", base + ".rels"))
+        ids = set()
+        for rel in [] if rels is None else rels.iter(PKG_REL + "Relationship"):
+            ids.add(rel.get("Id"))
+            target = unquote(rel.get("Target", ""))
+            if rel.get("TargetMode") != "External":
+                path = target[1:] if target.startswith("/") else posixpath.join(folder, target)
+                if posixpath.normpath(path) not in names:
+                    problems.append(f"{part}: relationship {rel.get('Id')} → missing {target}")
+        if part not in xml:
+            continue
+        used = {v for el in xml[part].iter() for k, v in el.attrib.items() if k.startswith(R)}
+        problems += [f"{part}: relationship {i} not defined" for i in sorted(used - ids)]
+    numbering = xml.get(NUMBERING)
+    if numbering is not None:
+        def vals(tag, attr):
+            return {e.get(W + attr) for e in numbering.iter(W + tag)}
+        for missing in sorted(vals("lvlPicBulletId", "val") - vals("numPicBullet", "numPicBulletId")):
+            problems.append(f"{NUMBERING}: picture bullet {missing} not defined")
+        for missing in sorted(vals("abstractNumId", "val") - vals("abstractNum", "abstractNumId")):
+            problems.append(f"{NUMBERING}: list definition {missing} not defined")
+    return problems
 
 
 def docx_to_pdf(docx, outdir):
@@ -330,9 +434,16 @@ def main():
             print(f"Could not build the DOCX:\n{error}")
             return 2
         print(f"DOCX: {docx}")
+        broken = docx_problems(docx)
+        if broken:
+            print("The DOCX is broken, Word will report unreadable content:")
+            print("\n".join(broken))
+            return 2
         # The contents are a field that Word fills in and LibreOffice leaves empty,
         # so LibreOffice converts a copy without one. The DOCX above stands either way.
-        plain = build / docx.name
+        # Its own name, so it does not replace a typst PDF of the same version.
+        pdf = out / f"{docx.stem}-libreoffice.pdf"
+        plain = build / f"{pdf.stem}.docx"
         pdf.unlink(missing_ok=True)  # one from an earlier run would pass for this run's
         no_pdf = compile_docx(src, plain, reference, None, build) or docx_to_pdf(plain, out)
         engine = "none, DOCX only" if no_pdf else "libreoffice"
