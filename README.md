@@ -5,7 +5,8 @@ An Agent Skill for Claude Code, Codex, Cursor and other tools that read `SKILL.m
 - writes an end-user guide for an application from its code, organised around user tasks,
 - refreshes the guide after code changes without overwriting manual edits,
 - takes screenshots of a web application and marks the step on each one,
-- builds a PDF and scans it for leaked internal data.
+- builds a PDF or DOCX (plain or in your template) and scans it for leaked internal data,
+- imports an existing guide from DOCX or PDF and checks it against the code.
 
 The guide can be in any language. File names and markers in the guide stay in English.
 
@@ -59,9 +60,9 @@ Git, the scripts and the PDF need an agent that can read the project repository 
 
 ## Requirements
 
-- python3 (3.9+), git
-- PDF: pandoc + typst (or xelatex)
-- optional: mermaid-cli (`mmdc`), `pdftotext` (poppler), the IBM Plex Sans font, LibreOffice (PDF from a DOCX template), a browser the agent can drive (screenshots)
+- python3 (3.9+) or uv, git
+- PDF: pandoc + typst (or xelatex); DOCX: pandoc
+- optional: mermaid-cli (`mmdc`), `pdftotext` (poppler), the IBM Plex Sans font, LibreOffice (PDF from a DOCX build), a browser the agent can drive (screenshots)
 
 Check: `bash skills/user-guide/scripts/check_tools.sh`
 
@@ -71,7 +72,9 @@ Check: `bash skills/user-guide/scripts/check_tools.sh`
 - "Refresh the guide after the latest changes"
 - "Make a PDF of the guide"
 - "Take the missing screenshots, the app runs on localhost:3000"
+- "Give me the guide as a Word file"
 - "Make the guide in our company template, it is in `brand.docx`"
+- "Here is our old manual, `manual.docx`, update it to match the app"
 
 When the skill creates the guide, it adds these lines to the project's `.gitignore`:
 

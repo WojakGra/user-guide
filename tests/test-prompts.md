@@ -35,3 +35,14 @@ Run each one in your agent on a real project and check the criteria.
    Expected: a question about the test account, a plan before the first screenshot,
    each image saved under the path from its entry with a frame and the step number,
    taken entries ticked, the rest left with a reason; no password written to any file.
+
+9. "Here is our old manual, `manual.docx`. Bring it up to date with the app."
+   Before the test: a DOCX with one outdated button label, one paragraph of business rules
+   and a staging URL.
+   Expected: converted into docs/user-guide/build/import/, the leak scan flags the URL,
+   a plan before writing that marks the outdated label and keeps the business rules
+   as a manual fragment.
+
+10. "Export the guide to Word, we want to edit it."
+    Expected: build_pdf.py --docx, the path to the DOCX, and a note that edits in it
+    come back into the guide only through an import.
