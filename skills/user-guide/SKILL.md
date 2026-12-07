@@ -36,9 +36,9 @@ File names, directory names and the HTML comment markers below stay in English a
 - **Write only what follows from the code.** If behaviour is ambiguous, insert `<!-- TODO: verify <what and why> -->`. A confident but wrong step is worse than a gap, because the user will believe it.
 - **Copy UI labels verbatim** from the code (i18n files, components) and bold them: **Save**. The user looks for exactly that text on the screen. Keep the colon out of a bolded label, because the verification script treats bold text ending in a colon as a template heading.
 - **Manual fragments are untouchable.** Text between `<!-- manual:start -->` and `<!-- manual:end -->` was written by a person, often with knowledge that is not in the code. Leave it as it is. If it may be out of date, add a TODO next to it.
-- **Every page has a sources comment on its first line:** `<!-- sources: path1, path2 -->`. Without it the refresh mode cannot tell which page a code change affects.
+- **Every page except `changelog.md` and `history.md` has a sources comment on its first line:** `<!-- sources: path1, path2 -->`. Without it the refresh mode cannot tell which page a code change affects.
 - **Plan before editing.** Before you write or change pages, show the plan and wait for approval. Fixing a list takes a minute, fixing twenty pages takes an hour.
-- **Install nothing and send nothing yourself.** If a tool is missing, give the install command and wait. For a finished PDF, give its path. Sending is a human decision.
+- **Install nothing and send nothing yourself.** If a tool is missing, give the install command and wait. The one exception is the PyPI tools below, and only after the user said yes: uv keeps them in one directory they can delete. For a finished PDF, give its path. Sending is a human decision.
 
 ## Layout in the project repository
 
@@ -50,6 +50,7 @@ docs/user-guide/
 ├── faq.md
 ├── troubleshooting.md
 ├── changelog.md            # "What's new" for the customer
+├── history.md              # document history table, always the last chapter of the PDF
 ├── img/                    # screenshots
 ├── screenshots-todo.md     # missing screenshots as checkboxes
 ├── VERSION
@@ -67,18 +68,27 @@ Paths are relative to the directory that contains this SKILL.md. In the referenc
 - `assets/doc-state.example.json`: format of the state file
 - `assets/leak-patterns.txt`: default scan patterns
 - `assets/mark.js`: run in the application's page, draws a frame and a step number on an element before a screenshot
-- `scripts/check_tools.sh`: checks for pandoc, typst, xelatex, soffice, mmdc, pdftotext, git, python3, uv, the font
+- `scripts/check_tools.py`: checks for pandoc, typst, xelatex, soffice, mmdc, pdftotext, git, Python, uv, the font
+- `scripts/import_doc.py <file>`: turns a DOCX, PDF, ODT, HTML or Markdown guide into text for the import mode
 - `scripts/verify_labels.py [docs] [code_dirs...]`: checks that every bolded label exists in the code
 - `scripts/build_pdf.py`: assembles and compiles the PDF, detects a draft by itself; `--docx` builds an editable DOCX, `--reference-doc <template.docx>` one in the user's own template
 - `scripts/scan_leaks.py <pdf|docx|md|directory>`: looks for internal data
 
 Run the scripts instead of reproducing their logic by hand or in another language. They give the same result every time, and a label check or leak scan only means something when it is the same every time.
 
-The scripts need Python 3.9+ and only its standard library. Where these instructions say `python3`, use the first that works:
+The scripts run on Windows, macOS and Linux and need Python 3.9+ with only its standard library. Where these instructions say `python3`, use the first that works:
 
 1. `python3` (on Windows `py -3` or `python`) at version 3.9 or newer.
 2. `uv run --no-project --no-python-downloads --python ">=3.9" <script> <args>` when `uv` is installed. `--no-project` stops uv from installing the application's own dependencies; `--no-python-downloads` makes it fail instead of downloading a Python.
 3. Otherwise ask the user to install Python 3.9+, or to let uv fetch one (`uv python install 3.12`), and wait. Writing pages can go on meanwhile, but the guide is not ready until the scripts have run.
+
+When pandoc, typst or pdftotext is missing (`check_tools.py`) and uv is installed, offer the PyPI tools before install commands. Tell the user first: about 70 MB to download, about 250 MB in `.venv-user-guide/` in the project root, ignored by git, and deleting that directory removes all of it. After a yes, run every script, `check_tools.py` included, as:
+
+```
+uv run --cache-dir .venv-user-guide --no-project --python ">=3.9" --with pypandoc_binary --with typst --with pypdf <skill>/scripts/<script> <args>
+```
+
+If `.venv-user-guide/` already exists, the user said yes earlier: use the command without asking again. It works in bash, PowerShell and cmd, from the project root. The scripts take pandoc from `pypandoc_binary`, compile with the `typst` package and read PDFs with `pypdf` when the system has no such commands. A Python that uv has to download for this goes to uv's own directory, not to `.venv-user-guide/`: say so when there is no Python 3.9+. LibreOffice, xelatex, mermaid-cli and fonts are not on PyPI; for those give the install command.
 
 ## Final report (every mode)
 

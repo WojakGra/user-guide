@@ -12,11 +12,11 @@ Exit code: 0 - no hits, 1 - hits for a person to review.
 
 import html
 import re
-import shutil
-import subprocess
 import sys
 import zipfile
 from pathlib import Path
+
+import tools
 
 DEFAULT = Path(__file__).resolve().parent.parent / "assets" / "leak-patterns.txt"
 PROJECT_FILE = ".leak-patterns.txt"
@@ -55,14 +55,10 @@ def load_patterns(files):
 
 def read_text(path):
     if path.suffix.lower() == ".pdf":
-        if not shutil.which("pdftotext"):
-            sys.exit("pdftotext (poppler) not found. Install it or scan the .md files.")
-        r = subprocess.run(
-            ["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True
-        )
-        if r.returncode != 0:
-            sys.exit(f"pdftotext failed for {path}: {r.stderr.strip()}")
-        return r.stdout
+        try:
+            return tools.pdf_text(path)
+        except RuntimeError as e:
+            sys.exit(f"{e} Install poppler or scan the .md files.")
     text = path.read_text(encoding="utf-8", errors="ignore")
     # comments become blank lines so the line numbers stay right
     return COMMENT.sub(lambda m: "\n" * m.group(0).count("\n"), text)
@@ -111,6 +107,7 @@ def targets(arg):
 
 
 def main():
+    tools.utf8_output()
     args = sys.argv[1:]
     extra = []
     if "--patterns" in args:

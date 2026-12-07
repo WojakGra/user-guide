@@ -2,11 +2,12 @@
 
 ## 1. Tools
 
-Run `bash <skill>/scripts/check_tools.sh`. You need pandoc and at least one engine: typst (preferred, fast, small install) or xelatex. `mmdc` is needed only for Mermaid diagrams, `pdftotext` for the leak scan. A build from a DOCX template (section 3) needs pandoc only; LibreOffice (`soffice`) is optional and turns the DOCX into a PDF.
+Run `python3 <skill>/scripts/check_tools.py`. You need pandoc and at least one engine: typst (preferred, fast, small install) or xelatex. `mmdc` is needed only for Mermaid diagrams, `pdftotext` for the leak scan. A build from a DOCX template (section 3) needs pandoc only; LibreOffice (`soffice`) is optional and turns the DOCX into a PDF.
 
-If something is missing, give the install command for the user's system and wait, e.g.:
+If pandoc, typst or pdftotext is missing and `uv` is installed, first offer the PyPI tools (SKILL.md, after the list of scripts). Otherwise, or for what PyPI does not have, give the install command for the user's system and wait, e.g.:
 
 - macOS: `brew install pandoc typst poppler`
+- Windows: `winget install JohnMacFarlane.Pandoc Typst.Typst`
 - Debian/Ubuntu: `sudo apt install pandoc poppler-utils`, typst from GitHub releases or `cargo install typst-cli`
 - Mermaid: `npm i -g @mermaid-js/mermaid-cli`
 
@@ -23,6 +24,7 @@ The script:
 - removes HTML comments, so sources, TODOs and manual markers stay out of the PDF,
 - turns links between pages into links inside the PDF,
 - renders Mermaid diagrams if `mmdc` is installed,
+- puts `history.md` last, linked or not, so every PDF ends with the document history,
 - marks the result as DRAFT when there are open TODOs, unchecked items in `screenshots-todo.md` or missing images,
 - tries typst, then xelatex, and builds with the default font when the requested one is missing.
 

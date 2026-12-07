@@ -42,6 +42,7 @@ For each entry:
 
 - Append the reason to every entry you leave unticked.
 - Leave `VERSION` alone. The creation and refresh modes change it.
+- Add a row to `history.md` with the current version (`references/examples.md`, section "Document history").
 - Report: screenshots taken, entries left and why, and every place where the application differed from the guide. Then ask whether to build the PDF (`references/pdf.md`).
 
 ## Limitations

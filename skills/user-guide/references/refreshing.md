@@ -45,10 +45,11 @@ Format: `references/examples.md`, section "Refresh plan". Wait for approval. If 
 
 - `changelog.md`: a new section at the top, under the page's top-level heading (format in `references/examples.md`). If the file does not exist yet, create it with that heading and link it in `README.md`. Write about what the user can now do differently, not about refactors.
 - `VERSION`: new pages → minor, only fixes → patch.
+- `history.md`: a new row for that version (`references/examples.md`, section "Document history"). If the file does not exist yet, create it and link it last in `README.md`. Before that, add a row for each author and day that changed `docs/user-guide/` without the skill since the last row: `git log --since=<date of the last row> --format='%as %an %s' -- docs/user-guide`.
 - `.doc-state.json`: `version`, `source_commit` = HEAD, `updated_at` = today's date.
 - If `screenshots-todo.md` has open entries and the application is a web application, ask whether to take them (`references/screenshots.md`).
 - Ask whether to build the PDF (`references/pdf.md`).
 
 ## Rewriting from scratch
 
-Only on an explicit request. First copy `docs/user-guide/` to `docs/user-guide-archive-<YYYY-MM-DD>/`. List every manual fragment from the old version, because that knowledge is lost otherwise. Confirm with the user and continue with `references/creating.md`.
+Only on an explicit request. First copy `docs/user-guide/` to `docs/user-guide-archive-<YYYY-MM-DD>/`. List every manual fragment from the old version, because that knowledge is lost otherwise. Carry `history.md` over to the new guide and add a row for the rewrite: the customer's record of earlier versions stays valid. Confirm with the user and continue with `references/creating.md`.

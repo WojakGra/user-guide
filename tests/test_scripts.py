@@ -47,8 +47,8 @@ with tempfile.TemporaryDirectory() as tmp:
     write(root / "src" / "pl.json", '{"a": "Faktury", "b": "Zatwierd\\u017a i wy\\u015blij"}')
     write(
         docs / "README.md",
-        "# Guide\n- [Issue](tasks/issue-invoice.md)\n- [Add](tasks/add-customer.md)\n"
-        "- [New](changelog.md)\n",
+        "# Guide\n- [History](history.md)\n- [Issue](tasks/issue-invoice.md)\n"
+        "- [Add](tasks/add-customer.md)\n- [New](changelog.md)\n",
     )
     issue = docs / "tasks" / "issue-invoice.md"
     write(
@@ -64,10 +64,15 @@ with tempfile.TemporaryDirectory() as tmp:
         "# Co nowego\n\n## Wersja 0.2.0\n\n- **Zmiana:** **Wystaw i wyślij** to teraz "
         "**Zatwierdź i wyślij**.\n",
     )
+    write(
+        docs / "history.md",
+        "# Historia zmian\n\n| Wersja | Zmiany |\n| --- | --- |\n"
+        "| 0.2.0 | **Wystaw i wyślij** to teraz **Zatwierdź i wyślij**. |\n",
+    )
     write(docs / "VERSION", "0.2.0\n")
     write(docs / ".doc-state.json", '{"lang": "pl"}')
 
-    # verify_labels: the renamed label in changelog.md is not reported, a wrong one is
+    # verify_labels: the renamed label in changelog.md and history.md is not reported, a wrong one is
     code, out = run("verify_labels.py", docs, root, cwd=root)
     assert code == 0, out
     write(docs / "tasks" / "typo.md", "# Typo\n\nKliknij **Fakturyy**.\n")
@@ -112,7 +117,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert build_pdf.slug("Księgowość Żółw") == "ksiegowosc-zolw"
     assert build_pdf.guide_lang(docs, None) == "pl"
     files = build_pdf.chapter_order(docs)
-    assert files == [issue, add, docs / "changelog.md"], files
+    assert files == [issue, add, docs / "changelog.md", docs / "history.md"], files
     b = build_pdf.Builder(docs, docs / "build", files, build_pdf.STRINGS["pl"])
     text = b.process(issue)
     assert "# Jak wystawić fakturę {#page-tasks-issue-invoice}" in text, text
@@ -170,6 +175,31 @@ with tempfile.TemporaryDirectory() as tmp:
     fake_tool(silent / "pandoc", "exit 1")
     code, out = run(*args, cwd=root, env={"PATH": str(silent)})
     assert code == 2 and "Could not build the DOCX" in out and "exited with 1" in out, out
+
+    # without the commands, the PyPI packages uv run --with adds take over
+    # (stand-ins here, so the test needs no network)
+    mods = Path(tmp).resolve() / "mods"
+    write(mods / "pypandoc" / "__init__.py",
+          f"def get_pandoc_path():\n    return {str(fake / 'pandoc')!r}\n")
+    write(mods / "typst" / "__init__.py",
+          "class TypstError(Exception): pass\n"
+          "def compile(src, output, root):\n"
+          "    assert src.endswith('guide.typ'), src\n"
+          "    open(output, 'w').close()\n")
+    empty = Path(tmp).resolve() / "bin-empty"
+    empty.mkdir()
+    pypi = {"PATH": str(empty), "PYTHONPATH": str(mods)}
+    code, out = run("build_pdf.py", "--project", "Księgowość Żółw", cwd=root, env=pypi)
+    assert code == 0 and "engine typst (package)" in out, out
+    assert "--extract-media=media" in (fake / "pandoc.args").read_text(encoding="utf-8")
+    code, out = run("check_tools.py", cwd=root, env=pypi)
+    assert "pandoc 3" not in out and "(PyPI)" in out, out
+
+    # import_doc: a DOCX goes through pandoc to source.md, a missing file is an error
+    code, out = run("import_doc.py", guide_docx, cwd=root, env=pypi)
+    assert code == 0 and (docs / "build" / "import" / "source.md").is_file(), out
+    code, out = run("import_doc.py", "nope.pdf", cwd=root, env=pypi)
+    assert code != 0 and "File not found" in out, out
 
     if shutil.which("pandoc"):
         ref = root / "real.docx"
