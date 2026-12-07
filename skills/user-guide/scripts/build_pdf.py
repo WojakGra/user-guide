@@ -6,7 +6,9 @@ Usage:
                        [--title "Title"] [--lang en] [--font "IBM Plex Sans"]
                        [--docx] [--reference-doc template.docx]
 
-Engine: typst, falling back to xelatex. The script installs nothing.
+Engine: typst, falling back to xelatex. The script installs nothing. Without the
+pandoc or typst commands it uses the pypandoc_binary and typst packages when
+uv run --with added them (tools.py).
 With --docx the guide is built as DOCX in pandoc's default styles, with
 --reference-doc in the styles of that template; either DOCX is then converted
 to PDF by LibreOffice when it is installed.
@@ -20,10 +22,11 @@ import datetime
 import json
 import re
 import shutil
-import subprocess
 import sys
 import unicodedata
 from pathlib import Path
+
+import tools
 
 LINK = re.compile(r"\]\(([^)#\s]+\.md)\)")
 PAGE_LINK = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)#\s]+\.md)(?:#[^)\s]*)?\)")
@@ -69,7 +72,8 @@ def pages(docs):
 
 
 def chapter_order(docs):
-    """Order of the links in README.md; alphabetical when README links no page."""
+    """Order of the links in README.md; alphabetical when README links no page.
+    history.md always comes last, linked or not: the document history belongs in every PDF."""
     files = []
     readme = docs / "README.md"
     if readme.is_file():
@@ -77,7 +81,11 @@ def chapter_order(docs):
             path = (docs / rel).resolve()
             if path.is_file() and path.is_relative_to(docs) and path not in files:
                 files.append(path)
-    return files or pages(docs)
+    files = files or pages(docs)
+    history = (docs / "history.md").resolve()
+    if history.is_file():
+        files = [f for f in files if f != history] + [history]
+    return files
 
 
 def slug(text):
@@ -101,7 +109,7 @@ def font_available(font):
     """True/False, or None when it cannot be checked (no fc-list)."""
     if not shutil.which("fc-list"):
         return None
-    out = subprocess.run(["fc-list"], capture_output=True, text=True).stdout
+    out = tools.run(["fc-list"]).stdout
     return font.lower() in out.lower()
 
 
@@ -162,11 +170,7 @@ class Builder:
         src = self.build / f"diagram-{n}.mmd"
         png = self.build / f"diagram-{n}.png"
         src.write_text(m.group(1), encoding="utf-8")
-        r = subprocess.run(
-            [self.mmdc, "-i", str(src), "-o", str(png), "-b", "white", "-s", "2"],
-            capture_output=True,
-            text=True,
-        )
+        r = tools.run([self.mmdc, "-i", str(src), "-o", str(png), "-b", "white", "-s", "2"])
         if r.returncode != 0 or not png.is_file():
             self.warnings.append(
                 f"Diagram {n} failed to render: {r.stderr.strip()[:200]}"
@@ -176,40 +180,52 @@ class Builder:
 
 
 def compile_pdf(src, pdf, font, cwd):
+    typst_package = tools.typst_package()
     engines = [e for e in ("typst", "xelatex") if shutil.which(e)]
+    engines += ["typst (package)"] if typst_package else []
     errors = []
     for engine in engines:
         for f in ([font] if font else []) + [None]:
-            cmd = [
-                "pandoc",
-                str(src),
-                "-o",
-                str(pdf),
-                f"--pdf-engine={engine}",
-                "--toc",
-                "-V",
-                "papersize=a4",
-            ]
-            if f:
-                cmd += ["-V", f"mainfont={f}"]
-            r = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
-            if r.returncode == 0:
+            opts = ["--toc", "-V", "papersize=a4"] + (["-V", f"mainfont={f}"] if f else [])
+            if typst_package and engine == "typst (package)":
+                error = compile_typst_package(typst_package, src, pdf, opts, cwd)
+            else:
+                cmd = [tools.pandoc(), str(src), "-o", str(pdf), f"--pdf-engine={engine}"]
+                r = tools.run(cmd + opts, cwd=cwd)
+                error = r.returncode and (r.stderr.strip()[:300] or f"exited with {r.returncode}")
+            if not error:
                 return engine, f, errors
-            errors.append(f"{engine} ({f or 'default font'}): {r.stderr.strip()[:300]}")
+            errors.append(f"{engine} ({f or 'default font'}): {error}")
     if not engines:
         errors.append("No PDF engine: install typst or xelatex.")
     return None, None, errors
 
 
+def compile_typst_package(typst, src, pdf, opts, cwd):
+    """What --pdf-engine=typst does, with the typst package instead of the command:
+    pandoc writes Typst with the images copied next to it, typst compiles it.
+    Returns the error, or None."""
+    typ = Path(cwd) / "guide.typ"
+    cmd = [tools.pandoc(), str(src), "-s", "-t", "typst", "--extract-media=media"]
+    r = tools.run(cmd + ["-o", str(typ)] + opts, cwd=cwd)
+    if r.returncode:
+        return r.stderr.strip()[:300] or f"pandoc exited with {r.returncode}"
+    try:
+        typst.compile(str(typ), output=str(pdf), root=str(cwd))
+    except typst.TypstError as e:
+        return str(e)[:300]
+    return None
+
+
 def compile_docx(src, docx, reference, toc_title, cwd):
     """DOCX in the styles of the reference document (pandoc's own without one), with
     a table of contents when toc_title is given. Returns pandoc's error, or None."""
-    cmd = ["pandoc", str(src), "-o", str(docx)]
+    cmd = [tools.pandoc(), str(src), "-o", str(docx)]
     if reference:
         cmd.append(f"--reference-doc={reference}")
     if toc_title:  # pandoc does not translate this heading in DOCX
         cmd += ["--toc", "-M", f"toc-title={toc_title}"]
-    r = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
+    r = tools.run(cmd, cwd=cwd)
     if r.returncode == 0:
         return None
     return r.stderr.strip()[:300] or f"pandoc exited with {r.returncode}"
@@ -220,20 +236,17 @@ def docx_to_pdf(docx, outdir):
     soffice can exit 0 without writing anything, so the file decides: the caller removes
     a PDF left by an earlier run first."""
     pdf = outdir / docx.with_suffix(".pdf").name
-    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    soffice = tools.soffice()
     if not soffice:
         return "LibreOffice (soffice) not found"
-    r = subprocess.run(
-        [soffice, "--headless", "--convert-to", "pdf", "--outdir", str(outdir), str(docx)],
-        capture_output=True,
-        text=True,
-    )
+    r = tools.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", str(outdir), str(docx)])
     if not pdf.is_file():
         return f"LibreOffice failed: {(r.stderr or r.stdout).strip()[:300]}"
     return None
 
 
 def main():
+    tools.utf8_output()
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -252,7 +265,7 @@ def main():
     reference = Path(a.reference_doc).resolve() if a.reference_doc else None
     if reference and not reference.is_file():
         sys.exit(f"Template not found: {reference}")
-    if not shutil.which("pandoc"):
+    if not tools.pandoc():
         sys.exit(
             "pandoc not found. Install it and run again; this script installs nothing."
         )

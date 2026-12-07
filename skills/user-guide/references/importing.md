@@ -4,12 +4,11 @@ The user has a guide outside `docs/user-guide/`: an old manual in Word or PDF, o
 
 ## 1. Convert to text
 
-Run the commands from the project root and put the output in `docs/user-guide/build/import/`, which is ignored by git. The source file stays where it is.
+From the project root: `python3 <skill>/scripts/import_doc.py <file>`. It writes into `docs/user-guide/build/import/`, which is ignored by git, and leaves the source file where it is.
 
-- DOCX: `pandoc <file>.docx -t gfm --extract-media=docs/user-guide/build/import -o docs/user-guide/build/import/source.md`. Pictures land in `build/import/media/`.
-- PDF: `pdftotext -layout <file>.pdf docs/user-guide/build/import/source.txt`. Pictures are lost, and headings and lists come out as plain lines, so read the structure from the text.
-- Markdown, HTML, ODT: `pandoc <file> -t gfm -o docs/user-guide/build/import/source.md`.
-- A scanned PDF gives empty text. Say so and ask for the source file; OCR is out of scope.
+- DOCX, ODT, HTML, Markdown → `source.md`, pictures in `media/`.
+- PDF → `source.txt`. Pictures are lost, and headings and lists come out as plain lines, so read the structure from the text.
+- A scanned PDF has no text; the script says so. Ask for the source file; OCR is out of scope.
 
 Then `python3 <skill>/scripts/scan_leaks.py <the source file>`. An old manual written for the team can hold test accounts or internal addresses, and they must not move into the new guide unnoticed.
 
@@ -33,7 +32,7 @@ Use the format of `references/examples.md`: the task list (no guide yet) or the 
 
 ## 4. Write
 
-- **No `docs/user-guide/` yet:** continue with `references/creating.md` from step 4. The language and the audience usually follow from the document; ask only about what it leaves open. If the document has a version number, start `VERSION` above it rather than at 0.1.0, so the customer does not see the number go back.
+- **No `docs/user-guide/` yet:** continue with `references/creating.md` from step 4. The language and the audience usually follow from the document; ask only about what it leaves open. If the document has a version number, start `VERSION` above it rather than at 0.1.0, so the customer does not see the number go back. If it has its own revision table, copy its rows into `history.md` before adding yours.
 - **The guide exists:** edit only the pages in the approved plan, as in `references/refreshing.md` step 6. Someone's edits in an exported DOCX are a person's knowledge: carry them into the matching page, inside manual markers unless they only fix a label or a typo.
 - Pictures from `build/import/media/` that still match the screen: copy them to `img/` under the `<task>-<step>.png` name. The others become entries in `screenshots-todo.md`.
 - Every page still gets its sources comment, listing the code it was checked against.

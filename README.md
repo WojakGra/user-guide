@@ -3,7 +3,7 @@
 An Agent Skill for Claude Code, Codex, Cursor and other tools that read `SKILL.md`. It:
 
 - writes an end-user guide for an application from its code, organised around user tasks,
-- refreshes the guide after code changes without overwriting manual edits,
+- refreshes the guide after code changes without overwriting manual edits, and keeps a document history table (version, date, author, changes) at the end,
 - takes screenshots of a web application and marks the step on each one,
 - builds a PDF or DOCX (plain or in your template) and scans it for leaked internal data,
 - imports an existing guide from DOCX or PDF and checks it against the code.
@@ -60,11 +60,11 @@ Git, the scripts and the PDF need an agent that can read the project repository 
 
 ## Requirements
 
-- python3 (3.9+) or uv, git
+- python3 (3.9+) or uv, git; Windows, macOS or Linux. With uv the agent can, after asking, get pandoc, typst and a PDF reader from PyPI into `.venv-user-guide/` in your project; delete that directory to remove them
 - PDF: pandoc + typst (or xelatex); DOCX: pandoc
 - optional: mermaid-cli (`mmdc`), `pdftotext` (poppler), the IBM Plex Sans font, LibreOffice (PDF from a DOCX build), a browser the agent can drive (screenshots)
 
-Check: `bash skills/user-guide/scripts/check_tools.sh`
+Check: `python3 skills/user-guide/scripts/check_tools.py`
 
 ## Usage
 

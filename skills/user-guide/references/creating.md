@@ -34,12 +34,13 @@ Format: `references/examples.md`, section "Task list for approval". Group the ta
 
 - `README.md`: title and table of contents as a list of links in chapter order. `build_pdf.py` takes the order from here and leaves out pages that are not linked.
 - `VERSION`: `0.1.0`. Set `1.0.0` only after the customer accepts the guide.
+- `history.md`: the document history table with its first row (`references/examples.md`, section "Document history"). Link it last in `README.md`, so it is the last chapter of the PDF.
 - `.doc-state.json` following `assets/doc-state.example.json`: `lang` is the guide's language code (`en`, `pl`, ...), `source_commit` is the output of `git rev-parse HEAD`.
 - Add `docs/user-guide/build/` and `docs/user-guide/output/` to the project's `.gitignore`.
 
 ## 6. Check
 
 - `python3 <skill>/scripts/verify_labels.py docs/user-guide <code directories>`. Every missing label is either a mistake to fix or a TODO.
-- Check that every page has a sources comment.
+- Check that every page except `changelog.md` and `history.md` has a sources comment.
 - For a web application, ask whether to take the screenshots now (`references/screenshots.md`).
 - Final report as described in SKILL.md.

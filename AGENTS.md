@@ -12,7 +12,7 @@ This repository ships one Agent Skill, `user-guide`, packaged as a plugin for Cl
 ## Rules
 
 - Run `python3 tests/test_scripts.py` after any change to `scripts/` or the manifests.
-- Scripts use only the Python standard library and must run on Python 3.9. External tools (pandoc, typst, LibreOffice) are called as commands and checked in `scripts/check_tools.sh`.
+- Scripts use only the Python standard library and must run on Python 3.9. They must work on Windows, macOS and Linux: no shell scripts, paths through `pathlib`, subprocess output through `tools.run` (UTF-8 whatever the code page). External tools (pandoc, typst, LibreOffice) are found through `scripts/tools.py`, which falls back to the PyPI packages `pypandoc_binary`, `typst` and `pypdf` when `uv run --with` adds them, and are checked in `scripts/check_tools.py`.
 - `SKILL.md` and `references/` are instructions for another agent. Keep them short and say why a rule exists. Move detail into `references/` rather than growing `SKILL.md`.
 - Keep the version the same in both `plugin.json` files. The test checks this.
 - Write in English. Guides the skill produces can be in any language, but their file names and markers stay in English.
