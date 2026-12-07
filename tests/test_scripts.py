@@ -145,6 +145,14 @@ with tempfile.TemporaryDirectory() as tmp:
     # LibreOffice leaves the contents field empty, so its PDF gets none and says so
     assert "has no table of contents" in out, out
 
+    # --docx without a template: the same DOCX path in pandoc's default styles
+    (fake / "pandoc.args").unlink()
+    docx_out.unlink()
+    code, out = run("build_pdf.py", "--project", "Księgowość Żółw", "--docx", cwd=root,
+                    env={"PATH": str(fake)})
+    called = (fake / "pandoc.args").read_text(encoding="utf-8")
+    assert code == 0 and docx_out.is_file() and "--reference-doc" not in called, (out, called)
+
     # the copy for LibreOffice failing does not take the finished DOCX down with it,
     # and the PDF of the earlier run does not stay behind as if it were this run's
     half = Path(tmp).resolve() / "bin-half"

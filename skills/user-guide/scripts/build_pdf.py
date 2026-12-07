@@ -4,11 +4,12 @@
 Usage:
   python3 build_pdf.py [--docs docs/user-guide] [--project "Name"] [--author "Company"]
                        [--title "Title"] [--lang en] [--font "IBM Plex Sans"]
-                       [--reference-doc template.docx]
+                       [--docx] [--reference-doc template.docx]
 
 Engine: typst, falling back to xelatex. The script installs nothing.
-With --reference-doc the guide is built as DOCX in the styles of that template,
-then converted to PDF by LibreOffice when it is installed.
+With --docx the guide is built as DOCX in pandoc's default styles, with
+--reference-doc in the styles of that template; either DOCX is then converted
+to PDF by LibreOffice when it is installed.
 Language: --lang, else "lang" in .doc-state.json, else "en".
 A draft (-DRAFT) is produced automatically when there are open TODOs,
 unchecked items in screenshots-todo.md or missing images.
@@ -201,9 +202,11 @@ def compile_pdf(src, pdf, font, cwd):
 
 
 def compile_docx(src, docx, reference, toc_title, cwd):
-    """DOCX in the styles of the reference document, with a table of contents when
-    toc_title is given. Returns pandoc's error, or None."""
-    cmd = ["pandoc", str(src), "-o", str(docx), f"--reference-doc={reference}"]
+    """DOCX in the styles of the reference document (pandoc's own without one), with
+    a table of contents when toc_title is given. Returns pandoc's error, or None."""
+    cmd = ["pandoc", str(src), "-o", str(docx)]
+    if reference:
+        cmd.append(f"--reference-doc={reference}")
     if toc_title:  # pandoc does not translate this heading in DOCX
         cmd += ["--toc", "-M", f"toc-title={toc_title}"]
     r = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
@@ -240,7 +243,10 @@ def main():
     ap.add_argument("--title")
     ap.add_argument("--lang")
     ap.add_argument("--font", default="IBM Plex Sans")
-    ap.add_argument("--reference-doc", help="a .docx template whose styles the guide takes")
+    ap.add_argument("--docx", action="store_true", help="build an editable DOCX")
+    ap.add_argument(
+        "--reference-doc", help="a .docx template whose styles the DOCX takes, implies --docx"
+    )
     a = ap.parse_args()
 
     reference = Path(a.reference_doc).resolve() if a.reference_doc else None
@@ -304,7 +310,7 @@ def main():
         out
         / f"{s['file']}-{slug(a.project)}-v{version}{'-DRAFT' if draft else ''}.pdf"
     )
-    if reference:  # fonts come from the template, --font does not apply
+    if a.docx or reference:  # fonts come from the template or Word, --font does not apply
         docx = pdf.with_suffix(".docx")
         error = compile_docx(src, docx, reference, s["toc"], build)
         if error:

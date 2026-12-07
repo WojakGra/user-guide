@@ -1,6 +1,7 @@
 ---
 name: user-guide
-description: Creates, refreshes and exports to PDF an end-user guide for an application, a "how to use the app" manual organised around user tasks and derived from the code (screens, routing, forms, i18n, error messages). Use whenever someone asks for a user guide, user manual, help center, user-facing FAQ, customer documentation, a PDF of the guide or screenshots for it, or wants an existing guide updated or synced with the code, even if the word "guide" never comes up and in any language (e.g. Polish "instrukcja obsługi"). Do not use for technical documentation aimed at developers (API docs, architecture, developer README).
+description: Creates, refreshes, imports (from DOCX or PDF) and exports (PDF, DOCX) an end-user guide for an application, a "how to use the app" manual organised around user tasks and derived from the code. Use whenever someone asks for a user guide, user manual, help center, user-facing FAQ, customer documentation, screenshots for it, or an existing guide updated or synced with the code, in any language (e.g. Polish "instrukcja obsługi"). Not for developer docs (API docs, architecture, developer README).
+argument-hint: "[create | refresh | pdf | docx [template.docx] | import <file> | screenshots <url>]"
 ---
 
 # User guide
@@ -17,6 +18,8 @@ This skill writes documentation for the people who click through the application
 | No `docs/user-guide/`                         | Creation              | `references/creating.md`                                      |
 | `docs/user-guide/` exists                     | Refresh               | `references/refreshing.md`                                    |
 | Request for a PDF or export                   | PDF                   | `references/pdf.md`                                           |
+| Request for a DOCX, plain or in a template    | PDF (DOCX section)    | `references/pdf.md`                                           |
+| An existing guide in DOCX/PDF to build on     | Import                | `references/importing.md`                                     |
 | Request for screenshots, web application      | Screenshots           | `references/screenshots.md`                                   |
 | Request to start over, and the guide exists   | Archive, then create  | `references/refreshing.md`, section "Rewriting from scratch"  |
 
@@ -64,12 +67,18 @@ Paths are relative to the directory that contains this SKILL.md. In the referenc
 - `assets/doc-state.example.json`: format of the state file
 - `assets/leak-patterns.txt`: default scan patterns
 - `assets/mark.js`: run in the application's page, draws a frame and a step number on an element before a screenshot
-- `scripts/check_tools.sh`: checks for pandoc, typst, xelatex, soffice, mmdc, pdftotext, git, the font
+- `scripts/check_tools.sh`: checks for pandoc, typst, xelatex, soffice, mmdc, pdftotext, git, python3, uv, the font
 - `scripts/verify_labels.py [docs] [code_dirs...]`: checks that every bolded label exists in the code
-- `scripts/build_pdf.py`: assembles and compiles the PDF, detects a draft by itself; `--reference-doc <template.docx>` builds it in the user's own DOCX template
+- `scripts/build_pdf.py`: assembles and compiles the PDF, detects a draft by itself; `--docx` builds an editable DOCX, `--reference-doc <template.docx>` one in the user's own template
 - `scripts/scan_leaks.py <pdf|docx|md|directory>`: looks for internal data
 
-Run the scripts instead of reproducing their logic by hand. They give the same result every time.
+Run the scripts instead of reproducing their logic by hand or in another language. They give the same result every time, and a label check or leak scan only means something when it is the same every time.
+
+The scripts need Python 3.9+ and only its standard library. Where these instructions say `python3`, use the first that works:
+
+1. `python3` (on Windows `py -3` or `python`) at version 3.9 or newer.
+2. `uv run --no-project --no-python-downloads --python ">=3.9" <script> <args>` when `uv` is installed. `--no-project` stops uv from installing the application's own dependencies; `--no-python-downloads` makes it fail instead of downloading a Python.
+3. Otherwise ask the user to install Python 3.9+, or to let uv fetch one (`uv python install 3.12`), and wait. Writing pages can go on meanwhile, but the guide is not ready until the scripts have run.
 
 ## Final report (every mode)
 

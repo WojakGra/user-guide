@@ -10,14 +10,15 @@ check() {  # name, version flag, description
   fi
 }
 
-check pandoc    --version "required for the PDF"
+check pandoc    --version "required for the PDF, the DOCX and importing a DOCX"
 check typst     --version "PDF engine (preferred)"
 check xelatex   --version "PDF engine (fallback)"
-check soffice   --version "only to turn a DOCX template build into a PDF"
+check soffice   --version "only to turn a DOCX build into a PDF"
 check mmdc      --version "only for Mermaid diagrams"
-check pdftotext -v        "for the leak scan of the PDF"
+check pdftotext -v        "for the leak scan of the PDF and importing a PDF"
 check git       --version "for the refresh mode"
-check python3   --version "for the skill's scripts"
+check python3   --version "for the skill's scripts (3.9+)"
+check uv        --version "runs the scripts when python3 is missing or older than 3.9"
 
 if command -v fc-list >/dev/null 2>&1; then
   if fc-list | grep -qi "IBM Plex Sans"; then

@@ -28,9 +28,11 @@ The script:
 
 Leave the version alone in this step. The creation and refresh modes change it.
 
-## 3. Build in the user's own template
+## 3. DOCX, plain or in the user's own template
 
-When the user has a company template in DOCX, add `--reference-doc <path to the .docx>`. The script then writes `output/<name>.docx` in the styles of that template and, if LibreOffice is installed, a PDF next to it. Without LibreOffice it stops at the DOCX and says so: the user opens it in Word and exports the PDF.
+When the user wants a file they can edit in Word, add `--docx`: the guide comes out in pandoc's default styles. When they have a company template in DOCX, add `--reference-doc <path to the .docx>` instead, and the guide takes that template's styles. Either way the script writes `output/<name>.docx` and, if LibreOffice is installed, a PDF next to it. Without LibreOffice it stops at the DOCX and says so: the user opens it in Word and exports the PDF. For the usual typst PDF as well, run the build a second time without these options.
+
+Edits made in the DOCX do not flow back into the guide by themselves. Bring them back with `references/importing.md`, otherwise the next build overwrites them.
 
 The LibreOffice PDF has no table of contents, because the contents in the DOCX are a field that only Word fills in. For a PDF with one, the user opens the DOCX in Word, accepts the prompt to update fields and exports the PDF there. Word also keeps the template more faithfully, so offer that route when the layout matters.
 
