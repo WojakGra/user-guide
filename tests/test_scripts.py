@@ -41,6 +41,40 @@ def fake_tool(path, body):
     path.chmod(0o755)
 
 
+W_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+R_NS = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+PKG = "http://schemas.openxmlformats.org/package/2006/relationships"
+
+
+def docx_file(path, numbering="", parts=None):
+    """The smallest DOCX the structure check accepts, with the given <w:numbering> body."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    files = {
+        "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/'
+        'content-types"><Default Extension="rels" ContentType="a"/>'
+        '<Default Extension="xml" ContentType="b"/></Types>',
+        "_rels/.rels": f'<Relationships xmlns="{PKG}">'
+        '<Relationship Id="rId1" Type="t" Target="word/document.xml"/></Relationships>',
+        "word/document.xml": f"<w:document {W_NS} {R_NS}><w:body><w:p><w:r>"
+        "<w:t>Spis treści</w:t></w:r></w:p></w:body></w:document>",
+        "word/_rels/document.xml.rels": f'<Relationships xmlns="{PKG}">'
+        '<Relationship Id="rId1" Type="t" Target="numbering.xml"/></Relationships>',
+        "word/numbering.xml": f"<w:numbering {W_NS}>{numbering}</w:numbering>",
+        **(parts or {}),
+    }
+    with zipfile.ZipFile(path, "w") as z:
+        for name, text in files.items():
+            if text is not None:
+                z.writestr(name, text)
+
+
+PIC = '<w:numPicBullet w:numPicBulletId="0"><w:pict/></w:numPicBullet>'
+LISTS = (
+    '<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:lvlPicBulletId w:val="0"/>'
+    '</w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num>'
+)
+
+
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp).resolve() / "my project"
     docs = root / "docs" / "user-guide"
@@ -89,6 +123,13 @@ with tempfile.TemporaryDirectory() as tmp:
     write(docs / "faq.md", "# FAQ\n\nRun SELECT id FROM users, it throws a TypeError.\n")
     code, out = run("scan_leaks.py", docs, cwd=tmp)
     assert code == 1 and out.count("faq.md:3") == 2, out
+    # hits a person has accepted stay out of the list, but are counted
+    write(docs / "faq.md", "# FAQ\n\nThe app says: cannot reach localhost.\n\nSee localhost:8080.\n")
+    write(docs / ".leak-allow.txt", "# accepted 2026-12-07\nThe app says: cannot reach localhost\n")
+    code, out = run("scan_leaks.py", docs, cwd=tmp)
+    assert code == 1 and "faq.md:5" in out and "faq.md:3" not in out, out
+    assert "Skipped 1 hit(s)" in out, out
+    (docs / ".leak-allow.txt").unlink()
 
     # scan_leaks reads a DOCX with its footers and link targets: a template's own text
     # reaches the customer there and is in no .md file
@@ -131,14 +172,19 @@ with tempfile.TemporaryDirectory() as tmp:
     fake = Path(tmp).resolve() / "bin"
     fake_tool(  # records its arguments, creates the file named after -o
         fake / "pandoc",
-        'echo "$@" >> "$0.args"\nwhile [ $# -gt 1 ]; do [ "$1" = -o ] && : > "$2"; shift; done',
+        'echo "$@" >> "$0.args"\n'
+        'while [ $# -gt 1 ]; do [ "$1" = -o ] && /bin/cp "$0.docx" "$2"; shift; done',
     )
-    write(root / "brand.docx", "")
+    docx_file(fake / "pandoc.docx")
+    docx_file(root / "brand.docx")
     args = ("build_pdf.py", "--project", "Księgowość Żółw", "--reference-doc", "brand.docx")
     docx_out = docs / "output" / "instrukcja-ksiegowosc-zolw-v0.2.0.docx"
-    pdf_out = docx_out.with_suffix(".pdf")
+    pdf_out = docs / "output" / "instrukcja-ksiegowosc-zolw-v0.2.0-libreoffice.pdf"
+    typst_pdf = docx_out.with_suffix(".pdf")  # from an earlier build without --docx
+    write(typst_pdf, "")
     code, out = run(*args, cwd=root, env={"PATH": str(fake)})
     assert code == 0 and docx_out.is_file(), out
+    assert typst_pdf.is_file(), "a DOCX build must not delete the typst PDF"
     called = (fake / "pandoc.args").read_text(encoding="utf-8")
     assert f"--reference-doc={root / 'brand.docx'}" in called, called
     assert "toc-title=Spis treści" in called, called
@@ -146,7 +192,8 @@ with tempfile.TemporaryDirectory() as tmp:
     # soffice --headless --convert-to pdf --outdir <dir> <docx>
     fake_tool(fake / "soffice", 'f=${6##*/}; : > "$5/${f%.docx}.pdf"')
     code, out = run(*args, cwd=root, env={"PATH": str(fake)})
-    assert code == 0 and pdf_out.is_file() and "PDF: " in out, out
+    assert code == 0 and pdf_out.is_file() and f"PDF: {pdf_out}" in out, out
+    assert typst_pdf.is_file(), out
     # LibreOffice leaves the contents field empty, so its PDF gets none and says so
     assert "has no table of contents" in out, out
 
@@ -158,14 +205,48 @@ with tempfile.TemporaryDirectory() as tmp:
     called = (fake / "pandoc.args").read_text(encoding="utf-8")
     assert code == 0 and docx_out.is_file() and "--reference-doc" not in called, (out, called)
 
+    # pandoc keeps the template's w:lvlPicBulletId but drops its <w:numPicBullet>,
+    # and Word then reports unreadable content: the build puts them back
+    docx_file(fake / "pandoc.docx", LISTS)
+    docx_file(root / "brand.docx", PIC + LISTS)
+    code, out = run(*args, cwd=root, env={"PATH": str(fake)})
+    assert code == 0, out
+    assert zipfile.ZipFile(docx_out).read("word/numbering.xml").decode().count("<w:numPicBullet ") == 1
+    assert not build_pdf.docx_problems(docx_out)
+    # without a template to take them from, the check stops the build
+    code, out = run("build_pdf.py", "--project", "Księgowość Żółw", "--docx", cwd=root,
+                    env={"PATH": str(fake)})
+    assert code == 2 and "picture bullet 0 not defined" in out, out
+    docx_file(fake / "pandoc.docx")
+
+    # the structure check catches what makes Word refuse a file
+    bad = Path(tmp) / "bad.docx"
+    docx_file(bad, '<w:num w:numId="1"><w:abstractNumId w:val="7"/></w:num>', {
+        "word/_rels/document.xml.rels": f'<Relationships xmlns="{PKG}">'
+        '<Relationship Id="rId1" Type="t" Target="numbering.xml"/>'
+        '<Relationship Id="rId2" Type="t" Target="media/gone.png"/>'
+        '<Relationship Id="rId3" Type="t" Target="https://x" TargetMode="External"/>'
+        "</Relationships>",
+        "word/document.xml": f'<w:document {W_NS} {R_NS}><w:body r:id="rId9"/></w:document>',
+        "word/media/logo.emf": "",
+        "word/styles.xml": "<w:styles",
+    })
+    problems = "\n".join(build_pdf.docx_problems(bad))
+    for expected in ("missing media/gone.png", "rId9 not defined", "logo.emf: no content type",
+                     "styles.xml:", "list definition 7 not defined"):
+        assert expected in problems, problems
+    assert "https://x" not in problems, problems
+    assert build_pdf.docx_problems(Path(tmp) / "broken.docx") == ["not a DOCX (zip) file"]
+
     # the copy for LibreOffice failing does not take the finished DOCX down with it,
     # and the PDF of the earlier run does not stay behind as if it were this run's
     half = Path(tmp).resolve() / "bin-half"
     fake_tool(
         half / "pandoc",
         'case "$*" in *--toc*) ;; *) echo boom >&2; exit 1 ;; esac\n'
-        'while [ $# -gt 1 ]; do [ "$1" = -o ] && : > "$2"; shift; done',
+        'while [ $# -gt 1 ]; do [ "$1" = -o ] && /bin/cp "$0.docx" "$2"; shift; done',
     )
+    docx_file(half / "pandoc.docx")
     code, out = run(*args, cwd=root, env={"PATH": str(half)})
     assert code == 0 and "DOCX: " in out and "No PDF (boom)" in out, out
     assert not pdf_out.exists(), out

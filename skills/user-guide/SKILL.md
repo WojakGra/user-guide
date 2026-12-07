@@ -56,6 +56,7 @@ docs/user-guide/
 ├── VERSION
 ├── .doc-state.json         # state for the refresh mode, guide language
 ├── .leak-patterns.txt      # optional project-specific scan patterns
+├── .leak-allow.txt         # optional scan hits a person has accepted
 ├── build/                  # generated, in .gitignore
 └── output/                 # finished PDFs, in .gitignore
 ```

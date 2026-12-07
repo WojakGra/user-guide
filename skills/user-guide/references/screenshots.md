@@ -22,14 +22,14 @@ Read `screenshots-todo.md`. Show the user which entries you will take and which 
 
 ## 3. Take each screenshot
 
-Set the window once: 1280×800, device scale factor 2 (sharp in the PDF). Show the interface in the guide's `lang`, through the browser's locale or the application's language setting.
+Set the window once: 1280×800, device scale factor 2 (sharp in the PDF), light colour scheme. In Chrome DevTools MCP that is one `emulate` call with `viewport: "1280x800x2"` and `colorScheme: "light"` (each call replaces the previous settings); in Playwright `viewport: {width: 1280, height: 800}, deviceScaleFactor: 2, colorScheme: 'light'`. The Claude in Chrome extension cannot change the scale factor. Without the light scheme a dark-mode system produces dark screenshots that do not match the rest of the guide. Show the interface in the guide's `lang`, through the browser's locale or the application's language setting.
 
 For each entry:
 
 1. **Follow the page's steps** in the application up to the state the entry describes. If the application does not behave as the page says, stop on this entry: the page is wrong. Add `<!-- TODO: verify <what differs> -->` to the page, leave the entry unticked and move on. A screenshot that contradicts the text next to it is worse than a missing one, and correcting the page belongs to the refresh mode.
    - Type invented example values into fields. The test account's login in a picture is a leak like any other.
    - Take the focus off the last field before the picture. A focus ring reads as one more mark.
-2. **Mark the step.** Evaluate the text of `<skill>/assets/mark.js` in the page (again after every page load, which removes it), then call `userGuideMark(<CSS selector or element>, <number>)` for the element the step tells the user to click or fill in. The number is the step's number in the page's list, so the reader can match picture and text. Find the element by the label the step bolds.
+2. **Mark the step.** Evaluate the text of `<skill>/assets/mark.js` in the page (again after every page load, which removes it). In DevTools MCP pass the text inline to `evaluate_script` with `format: "script"`: a `sourcePath` outside its workspace is refused, and the skill's directory usually lies outside it. Then call `userGuideMark(<CSS selector or element>, <number>)` for the element the step tells the user to click or fill in. The number is the step's number in the page's list, so the reader can match picture and text. Find the element by the label the step bolds.
    - Mark the steps written between the previous picture on the page and this one. When there are more than three, mark the last three: with more, the picture stops pointing at anything.
    - A picture of a result (a confirmation, a filled list) has no step to mark. Frame the result without a number, `userGuideMark(<element>)`, or leave the picture unmarked.
    - Everything marked in one picture has to fit in the window. Marking scrolls only as far as it must, but it cannot keep two distant elements in view.

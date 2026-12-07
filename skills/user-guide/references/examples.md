@@ -119,12 +119,14 @@ The page keeps its top-level heading. Without it the versions show up in the PDF
 ```markdown
 # Document history
 
-| Version | Date       | Author          | Changes                                                          |
-| ------- | ---------- | --------------- | ---------------------------------------------------------------- |
-| 0.1.0   | 2026-10-02 | Anna Nowak      | First version of the guide.                                      |
-| 1.2.0   | 2026-10-14 | Anna Nowak      | Added exporting invoices to PDF.                                 |
-| 1.3.0   | 2026-11-29 | Piotr Zieliński | Added scheduled sending of invoices; updated adding a customer.  |
+| Version | Date | Author | Changes |
+| --------- | ------------ | -------------------- | ------------------------------------------ |
+| 0.1.0 | 2026-10-02 | Anna Nowak | First version of the guide. |
+| 1.2.0 | 2026-10-14 | Anna Nowak | Added exporting invoices to PDF. |
+| 1.3.0 | 2026-11-29 | Piotr Zieliński | Added scheduled sending of invoices; updated adding a customer. |
 ```
+
+Keep the dashes of the separator row in these proportions. Typst sizes the columns by them, and a long "Changes" separator squeezes Version and Author into hyphenated fragments.
 
 - A row for every session that changes the guide, oldest first, so a new row goes at the end. A change without a new version (screenshots, a typo) still gets a row with the current version: who touched the document and when matters even when little changed.
 - Changes: one sentence, at most two, about what the reader gets, the same story as `changelog.md` in brief. When there is little to say, say little ("Screenshots updated.", "Edits outside the skill."), but never leave out the row.
