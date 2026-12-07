@@ -1,6 +1,6 @@
 {
   "name": "user-guide",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "End-user guides for applications: written from the code, refreshed after changes, exported to PDF with a leak scan.",
   "author": {
     "name": "Jakub Wojdziak"
@@ -13,7 +13,7 @@
   "interface": {
     "displayName": "User Guide",
     "shortDescription": "End-user guides written from the code",
-    "longDescription": "Writes an end-user guide for an application from its code, refreshes it after code changes without overwriting manual edits, and builds a PDF scanned for leaked internal data.",
+    "longDescription": "Writes an end-user guide for an application from its code, refreshes it after code changes without overwriting manual edits, imports an existing guide from DOCX or PDF, and builds a PDF or DOCX (plain or in your template) scanned for leaked internal data.",
     "developerName": "Jakub Wojdziak",
     "category": "Productivity",
     "capabilities": ["Instructions"],
